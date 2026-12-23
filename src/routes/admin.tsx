@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { ArrowLeft, Box, Boxes, ClipboardList, ImagePlus, LogOut, Plus, Save, ShieldCheck, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -166,6 +166,7 @@ function customerWhatsAppUrl(phone: string, customerName: string, orderId: strin
 }
 
 function AdminPage() {
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
   const [session, setSession] = useState<Session | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [bootstrapChecked, setBootstrapChecked] = useState(false);
@@ -671,6 +672,10 @@ function AdminPage() {
     );
   }
 
+  if (pathname === "/admin/nfc") {
+    return <Outlet />;
+  }
+
   return (
     <main className="mx-auto min-h-screen max-w-7xl px-4 py-8 md:px-8">
       <header className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b pb-6">
@@ -680,6 +685,7 @@ function AdminPage() {
           <p className="mt-1 text-sm text-muted-foreground">Produtos, categorias e imagens da loja.</p>
         </div>
         <div className="flex items-center gap-2">
+          <Button variant="outline" asChild><Link to="/admin/nfc"><ShieldCheck /> Páginas NFC</Link></Button>
           <Button variant="outline" asChild><Link to="/catalogo"><Box /> Ver loja</Link></Button>
           <Button variant="ghost" onClick={signOut}><LogOut /> Sair</Button>
         </div>

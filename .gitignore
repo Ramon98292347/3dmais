@@ -20,6 +20,14 @@ dist-ssr
 .wrangler/
 .dev.vars
 
+# Local environment secrets
+.env
+.env.*
+!.env.example
+
+# Local product export used only by the migration script
+fotos-produtos-storage-20261213/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

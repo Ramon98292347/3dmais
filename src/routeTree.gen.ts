@@ -14,9 +14,13 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as CatalogoRouteImport } from './routes/catalogo'
 import { Route as CategoriasRouteImport } from './routes/categorias'
 import { Route as ContatoRouteImport } from './routes/contato'
+import { Route as NfcRouteImport } from './routes/nfc'
 import { Route as SobreRouteImport } from './routes/sobre'
+import { Route as AdminNfcRouteImport } from './routes/admin.nfc'
 import { Route as CatalogoIndexRouteImport } from './routes/catalogo.index'
 import { Route as CatalogoSlugRouteImport } from './routes/catalogo.$slug'
+import { Route as PCodigoRouteImport } from './routes/p.$codigo'
+import { Route as PCodigoEditarRouteImport } from './routes/p.$codigo.editar'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -43,10 +47,20 @@ const ContatoRoute = ContatoRouteImport.update({
   path: '/contato',
   getParentRoute: () => rootRouteImport,
 } as any)
+const NfcRoute = NfcRouteImport.update({
+  id: '/nfc',
+  path: '/nfc',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SobreRoute = SobreRouteImport.update({
   id: '/sobre',
   path: '/sobre',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AdminNfcRoute = AdminNfcRouteImport.update({
+  id: '/nfc',
+  path: '/nfc',
+  getParentRoute: () => AdminRoute,
 } as any)
 const CatalogoIndexRoute = CatalogoIndexRouteImport.update({
   id: '/',
@@ -58,36 +72,58 @@ const CatalogoSlugRoute = CatalogoSlugRouteImport.update({
   path: '/$slug',
   getParentRoute: () => CatalogoRoute,
 } as any)
+const PCodigoRoute = PCodigoRouteImport.update({
+  id: '/p/$codigo',
+  path: '/p/$codigo',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PCodigoEditarRoute = PCodigoEditarRouteImport.update({
+  id: '/editar',
+  path: '/editar',
+  getParentRoute: () => PCodigoRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/admin': typeof AdminRoute
+  '/admin': typeof AdminRouteWithChildren
   '/catalogo': typeof CatalogoRouteWithChildren
   '/categorias': typeof CategoriasRoute
   '/contato': typeof ContatoRoute
+  '/nfc': typeof NfcRoute
   '/sobre': typeof SobreRoute
+  '/admin/nfc': typeof AdminNfcRoute
   '/catalogo/$slug': typeof CatalogoSlugRoute
+  '/p/$codigo': typeof PCodigoRouteWithChildren
   '/catalogo/': typeof CatalogoIndexRoute
+  '/p/$codigo/editar': typeof PCodigoEditarRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/admin': typeof AdminRoute
+  '/admin': typeof AdminRouteWithChildren
   '/categorias': typeof CategoriasRoute
   '/contato': typeof ContatoRoute
+  '/nfc': typeof NfcRoute
   '/sobre': typeof SobreRoute
+  '/admin/nfc': typeof AdminNfcRoute
   '/catalogo/$slug': typeof CatalogoSlugRoute
+  '/p/$codigo': typeof PCodigoRouteWithChildren
   '/catalogo': typeof CatalogoIndexRoute
+  '/p/$codigo/editar': typeof PCodigoEditarRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/admin': typeof AdminRoute
+  '/admin': typeof AdminRouteWithChildren
   '/catalogo': typeof CatalogoRouteWithChildren
   '/categorias': typeof CategoriasRoute
   '/contato': typeof ContatoRoute
+  '/nfc': typeof NfcRoute
   '/sobre': typeof SobreRoute
+  '/admin/nfc': typeof AdminNfcRoute
   '/catalogo/$slug': typeof CatalogoSlugRoute
+  '/p/$codigo': typeof PCodigoRouteWithChildren
   '/catalogo/': typeof CatalogoIndexRoute
+  '/p/$codigo/editar': typeof PCodigoEditarRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -97,18 +133,26 @@ export interface FileRouteTypes {
     | '/catalogo'
     | '/categorias'
     | '/contato'
+    | '/nfc'
     | '/sobre'
+    | '/admin/nfc'
     | '/catalogo/$slug'
+    | '/p/$codigo'
     | '/catalogo/'
+    | '/p/$codigo/editar'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/admin'
     | '/categorias'
     | '/contato'
+    | '/nfc'
     | '/sobre'
+    | '/admin/nfc'
     | '/catalogo/$slug'
+    | '/p/$codigo'
     | '/catalogo'
+    | '/p/$codigo/editar'
   id:
     | '__root__'
     | '/'
@@ -116,18 +160,24 @@ export interface FileRouteTypes {
     | '/catalogo'
     | '/categorias'
     | '/contato'
+    | '/nfc'
     | '/sobre'
+    | '/admin/nfc'
     | '/catalogo/$slug'
+    | '/p/$codigo'
     | '/catalogo/'
+    | '/p/$codigo/editar'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  AdminRoute: typeof AdminRoute
+  AdminRoute: typeof AdminRouteWithChildren
   CatalogoRoute: typeof CatalogoRouteWithChildren
   CategoriasRoute: typeof CategoriasRoute
   ContatoRoute: typeof ContatoRoute
+  NfcRoute: typeof NfcRoute
   SobreRoute: typeof SobreRoute
+  PCodigoRoute: typeof PCodigoRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
@@ -167,12 +217,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ContatoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/nfc': {
+      id: '/nfc'
+      path: '/nfc'
+      fullPath: '/nfc'
+      preLoaderRoute: typeof NfcRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sobre': {
       id: '/sobre'
       path: '/sobre'
       fullPath: '/sobre'
       preLoaderRoute: typeof SobreRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/admin/nfc': {
+      id: '/admin/nfc'
+      path: '/nfc'
+      fullPath: '/admin/nfc'
+      preLoaderRoute: typeof AdminNfcRouteImport
+      parentRoute: typeof AdminRoute
     }
     '/catalogo/': {
       id: '/catalogo/'
@@ -188,8 +252,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CatalogoSlugRouteImport
       parentRoute: typeof CatalogoRoute
     }
+    '/p/$codigo': {
+      id: '/p/$codigo'
+      path: '/p/$codigo'
+      fullPath: '/p/$codigo'
+      preLoaderRoute: typeof PCodigoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/p/$codigo/editar': {
+      id: '/p/$codigo/editar'
+      path: '/editar'
+      fullPath: '/p/$codigo/editar'
+      preLoaderRoute: typeof PCodigoEditarRouteImport
+      parentRoute: typeof PCodigoRoute
+    }
   }
 }
+
+interface AdminRouteChildren {
+  AdminNfcRoute: typeof AdminNfcRoute
+}
+
+const AdminRouteChildren: AdminRouteChildren = {
+  AdminNfcRoute: AdminNfcRoute,
+}
+
+const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 
 interface CatalogoRouteChildren {
   CatalogoSlugRoute: typeof CatalogoSlugRoute
@@ -205,13 +293,26 @@ const CatalogoRouteWithChildren = CatalogoRoute._addFileChildren(
   CatalogoRouteChildren,
 )
 
+interface PCodigoRouteChildren {
+  PCodigoEditarRoute: typeof PCodigoEditarRoute
+}
+
+const PCodigoRouteChildren: PCodigoRouteChildren = {
+  PCodigoEditarRoute: PCodigoEditarRoute,
+}
+
+const PCodigoRouteWithChildren =
+  PCodigoRoute._addFileChildren(PCodigoRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  AdminRoute: AdminRoute,
+  AdminRoute: AdminRouteWithChildren,
   CatalogoRoute: CatalogoRouteWithChildren,
   CategoriasRoute: CategoriasRoute,
   ContatoRoute: ContatoRoute,
+  NfcRoute: NfcRoute,
   SobreRoute: SobreRoute,
+  PCodigoRoute: PCodigoRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

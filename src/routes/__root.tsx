@@ -133,15 +133,16 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const adminRoute = pathname.startsWith("/admin");
+  const nfcRoute = pathname.startsWith("/p/");
 
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <CartProvider>
-        {!adminRoute && <Header />}
+        {!adminRoute && !nfcRoute && <Header />}
         <Outlet />
-        {!adminRoute && <Footer />}
-        {!adminRoute && <CartDrawer />}
+        {!adminRoute && !nfcRoute && <Footer />}
+        {!adminRoute && !nfcRoute && <CartDrawer />}
         <Toaster position="bottom-center" richColors />
       </CartProvider>
     </QueryClientProvider>
