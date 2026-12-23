@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { Heart, LockKeyhole, Pencil, Sparkles } from "lucide-react";
 import { getPublicNfcPage } from "@/features/nfc/nfc.functions";
 
@@ -10,6 +10,8 @@ export const Route = createFileRoute("/p/$codigo")({
 });
 
 function PublicNfcPage() {
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  if (pathname.endsWith("/editar")) return <Outlet />;
   const page = Route.useLoaderData();
   const photos = page?.medias.filter((media) => media.tipo === "foto") ?? [];
   const [photoIndex, setPhotoIndex] = useState(0);
