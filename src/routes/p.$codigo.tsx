@@ -14,7 +14,7 @@ function PublicNfcPage() {
   const photos = page?.medias.filter((media) => media.tipo === "foto") ?? [];
   const [photoIndex, setPhotoIndex] = useState(0);
   useEffect(() => { if (photos.length < 2) return; const timer = window.setInterval(() => setPhotoIndex((current) => (current + 1) % photos.length), 10_000); return () => window.clearInterval(timer); }, [photos.length]);
-  if (!page) return <NfcMessage title="Página ainda não publicada" text="Esta página existe, mas ainda não foi publicada. Volte ao painel e marque Publicar conteúdo." />;
+  if (!page) return <NfcMessage codigo={Route.useParams().codigo} title="Página ainda não publicada" text="Esta página existe, mas ainda não foi publicada. Informe o código de edição para adicionar fotos, vídeos e publicar." />;
   return (
     <main className="nfc-public-page">
       <div className="nfc-public-glow" />
@@ -28,6 +28,6 @@ function PublicNfcPage() {
   );
 }
 
-function NfcMessage({ title, text }: { title: string; text: string }) {
-  return <main className="nfc-public-page"><div className="nfc-public-card nfc-message-card"><LockKeyhole size={34} /><h1>{title}</h1><p>{text}</p><Link className="nfc-back-link" to="/catalogo">Voltar ao catálogo</Link></div></main>;
+function NfcMessage({ codigo, title, text }: { codigo: string; title: string; text: string }) {
+  return <main className="nfc-public-page"><div className="nfc-public-card nfc-message-card"><LockKeyhole size={34} /><h1>{title}</h1><p>{text}</p><Link className="nfc-back-link" to="/p/$codigo/editar" params={{ codigo }}>Informar código de edição</Link><Link className="nfc-back-link" to="/catalogo">Voltar ao catálogo</Link></div></main>;
 }
