@@ -115,6 +115,19 @@ as $$
   limit 1;
 $$;
 
+create or replace function public.nfc_get_editor_media(p_codigo_publico text, p_codigo_edicao text)
+returns table (tipo text, url_s3 text, ordem integer)
+language sql stable security definer set search_path = ''
+as $$
+  select m.tipo, m.url_s3, m.ordem
+  from public.nfc_midias m
+  join public.nfc_paginas p on p.id = m.pagina_id
+  where p.codigo_publico = upper(trim(p_codigo_publico))
+    and p.status <> 'bloqueado'
+    and p.codigo_edicao_hash = extensions.crypt(trim(p_codigo_edicao), p.codigo_edicao_hash)
+  order by m.ordem asc, m.criado_em asc;
+$$;
+
 create or replace function public.nfc_get_public_page(p_codigo_publico text)
 returns table (id uuid, codigo_publico text, produto_slug text, nome_exibicao text, mensagem text, foto_capa_url text, video_url text, status text)
 language plpgsql volatile security definer set search_path = ''
@@ -228,6 +241,6 @@ $$;
 
 revoke all on function public.nfc_codigo(integer), public.admin_create_nfc_page(text, text), public.nfc_get_editor_page(text, text), public.nfc_update_page(text, text, text, text, text, text, text), public.nfc_reset_edit_code(uuid) from public;
 grant execute on function public.admin_create_nfc_page(text, text), public.nfc_reset_edit_code(uuid), public.admin_publish_nfc_page(uuid) to authenticated, service_role;
-grant execute on function public.nfc_get_editor_page(text, text), public.nfc_get_public_page(text), public.nfc_get_public_media(text), public.nfc_add_media(text, text, text, text, bigint, integer), public.nfc_update_page(text, text, text, text, text, text, text) to anon, authenticated, service_role;
+grant execute on function public.nfc_get_editor_page(text, text), public.nfc_get_editor_media(text, text), public.nfc_get_public_page(text), public.nfc_get_public_media(text), public.nfc_add_media(text, text, text, text, bigint, integer), public.nfc_update_page(text, text, text, text, text, text, text) to anon, authenticated, service_role;
 
 commit;

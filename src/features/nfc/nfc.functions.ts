@@ -56,7 +56,10 @@ export const validateNfcEditor = createServerFn({ method: "POST" })
       p_codigo_edicao: data.codigoEdicao,
     });
     if (error) throw new Error("Não foi possível validar o código agora.");
-    return safePage(Array.isArray(rows) ? rows[0] : rows);
+    const page = safePage(Array.isArray(rows) ? rows[0] : rows);
+    if (!page) return null;
+    const { data: mediaRows } = await database.rpc("nfc_get_editor_media", { p_codigo_publico: data.codigo, p_codigo_edicao: data.codigoEdicao });
+    return { ...page, medias: Array.isArray(mediaRows) ? mediaRows : [] };
   });
 
 export const updateNfcPage = createServerFn({ method: "POST" })
