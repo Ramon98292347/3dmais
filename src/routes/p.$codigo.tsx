@@ -14,7 +14,7 @@ function PublicNfcPage() {
   const photos = page?.medias.filter((media) => media.tipo === "foto") ?? [];
   const [photoIndex, setPhotoIndex] = useState(0);
   useEffect(() => { if (photos.length < 2) return; const timer = window.setInterval(() => setPhotoIndex((current) => (current + 1) % photos.length), 10_000); return () => window.clearInterval(timer); }, [photos.length]);
-  if (!page) return <NfcMessage title="Surpresa não encontrada" text="Confira o QR Code ou o endereço recebido e tente novamente." />;
+  if (!page) return <NfcMessage title="Página ainda não publicada" text="Esta página existe, mas ainda não foi publicada. Volte ao painel e marque Publicar conteúdo." />;
   return (
     <main className="nfc-public-page">
       <div className="nfc-public-glow" />

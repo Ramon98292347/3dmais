@@ -92,8 +92,8 @@ begin
   end loop;
   novo_edicao := public.nfc_codigo(12);
 
-  insert into public.nfc_paginas (codigo_publico, produto_slug, nome_exibicao, codigo_edicao_hash)
-  values (novo_codigo, nullif(trim(p_produto_slug), ''), coalesce(nullif(trim(p_nome_exibicao), ''), 'Minha surpresa'), extensions.crypt(novo_edicao, extensions.gen_salt('bf')))
+  insert into public.nfc_paginas (codigo_publico, produto_slug, nome_exibicao, status, ativado_em, codigo_edicao_hash)
+  values (novo_codigo, nullif(trim(p_produto_slug), ''), coalesce(nullif(trim(p_nome_exibicao), ''), 'Minha surpresa'), 'ativo', now(), extensions.crypt(novo_edicao, extensions.gen_salt('bf')))
   returning nfc_paginas.id into nova_pagina;
 
   return query
