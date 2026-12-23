@@ -48,6 +48,12 @@ alter table public.nfc_midias enable row level security;
 alter table public.nfc_acessos enable row level security;
 revoke all on table public.nfc_paginas, public.nfc_midias, public.nfc_acessos from anon, authenticated;
 grant all on table public.nfc_paginas, public.nfc_midias, public.nfc_acessos to service_role;
+grant select on table public.nfc_paginas to authenticated;
+
+drop policy if exists nfc_paginas_admin_read on public.nfc_paginas;
+create policy nfc_paginas_admin_read on public.nfc_paginas
+  for select to authenticated
+  using ((select public.is_catalog_admin()));
 
 create or replace function public.nfc_codigo(tamanho integer default 8)
 returns text language plpgsql volatile security definer set search_path = ''
