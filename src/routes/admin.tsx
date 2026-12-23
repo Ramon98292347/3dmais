@@ -234,14 +234,12 @@ function AdminPage() {
       return;
     }
     setCheckingAdmin(true);
-    void (async () => {
-      await supabase.auth.refreshSession();
-      const { data, error } = await database.rpc("is_catalog_admin");
+    void database.rpc("is_catalog_admin").then(({ data, error }) => {
       if (!active) return;
       setIsAdmin(!error && data === true);
       setCheckingAdmin(false);
       if (error) setPageError("Aplique supabase/admin.sql e autorize sua conta para liberar o painel.");
-    })();
+    });
     return () => {
       active = false;
     };
