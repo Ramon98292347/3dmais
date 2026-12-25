@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import type { Product } from "./types";
+import { companyConfig } from "./config";
 
 type CategoryRow = { id: string; name: string };
 type ProductRow = {
@@ -50,7 +51,7 @@ async function fetchProducts(): Promise<Product[]> {
     database.from("categories").select("id, name").eq("is_active", true),
     database
       .from("products")
-      .select("id, category_id, slug, name, short_description, description, price, compare_at_price, is_active, is_featured, badge, material, dimensions, production_time, features, notes, keywords, shopee_id, shopee_url, created_at")
+      .select("id, category_id, slug, name, short_description, description, price, compare_at_price, is_active, is_featured, badge, material, dimensions, production_time, features, notes, keywords, created_at")
       .eq("is_active", true)
       .order("created_at", { ascending: false }),
     database.from("product_images").select("*").order("sort_order"),
@@ -110,7 +111,7 @@ async function fetchProducts(): Promise<Product[]> {
     })),
     keywords: row.keywords ?? [],
     ...(row.shopee_id ? { shopeeId: row.shopee_id } : {}),
-    ...(row.shopee_url ? { shopeeUrl: row.shopee_url } : {}),
+    shopeeUrl: row.shopee_url ?? companyConfig.shopeeUrl,
     createdAt: row.created_at,
   }));
 }

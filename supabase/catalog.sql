@@ -175,7 +175,7 @@ grant select on table public.categories to anon, authenticated;
 grant select (
   id, category_id, slug, name, short_description, description, price,
   compare_at_price, is_active, is_featured, badge, material, dimensions,
-  production_time, features, notes, keywords, created_at
+  production_time, features, notes, keywords, shopee_id, shopee_url, created_at
 ) on table public.products to anon, authenticated;
 grant select on table public.product_images to anon, authenticated;
 grant select on table public.product_options to anon, authenticated;
