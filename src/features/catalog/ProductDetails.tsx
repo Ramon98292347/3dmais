@@ -204,7 +204,7 @@ export function ProductDetails({ product }: { product: Product }) {
           </div>
           {product.shopeeUrl && (
             <a className="shopee-product-link" href={product.shopeeUrl} target="_blank" rel="noreferrer">
-              <ExternalLink size={16} /> Ver este produto na Shopee
+              <ExternalLink size={17} /> Compre na Shopee
             </a>
           )}
           <div className="detail-promises">

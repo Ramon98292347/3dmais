@@ -1431,6 +1431,28 @@ img {
   flex: 1;
   height: 44px;
 }
+.shopee-product-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 44px;
+  margin: 0 0 22px;
+  padding: 11px 18px;
+  border-radius: 8px;
+  background: #ee4d2d;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background .2s ease, transform .2s ease;
+}
+.shopee-product-link:hover {
+  background: #d93f22;
+  color: #fff;
+  transform: translateY(-1px);
+}
 .detail-promises {
   display: flex;
   flex-direction: column;
