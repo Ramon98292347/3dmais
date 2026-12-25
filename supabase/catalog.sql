@@ -38,12 +38,17 @@ create table if not exists public.products (
   features text[] not null default '{}',
   notes text,
   keywords text[] not null default '{}',
+  shopee_id text,
+  shopee_url text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint products_slug_key unique (slug),
   constraint products_compare_at_price_check
     check (compare_at_price is null or compare_at_price >= price)
 );
+
+alter table public.products add column if not exists shopee_id text;
+alter table public.products add column if not exists shopee_url text;
 
 create table if not exists public.product_images (
   id uuid primary key default gen_random_uuid(),

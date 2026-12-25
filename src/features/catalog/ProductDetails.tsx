@@ -10,6 +10,7 @@ import {
   Check,
   ZoomIn,
   X,
+  ExternalLink,
 } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { toast } from "sonner";
@@ -201,6 +202,11 @@ export function ProductDetails({ product }: { product: Product }) {
               <ShoppingBag /> Quero comprar
             </Button>
           </div>
+          {product.shopeeUrl && (
+            <a className="shopee-product-link" href={product.shopeeUrl} target="_blank" rel="noreferrer">
+              <ExternalLink size={16} /> Ver este produto na Shopee
+            </a>
+          )}
           <div className="detail-promises">
             <span>
               <Layers3 /> Produzido em impressão 3D

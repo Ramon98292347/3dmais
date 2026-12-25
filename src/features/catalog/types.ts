@@ -33,6 +33,8 @@ export interface Product {
   images: ProductImage[];
   options: ProductOption[];
   keywords: string[];
+  shopeeId?: string;
+  shopeeUrl?: string;
   createdAt: string;
 }
 export interface CartItem {

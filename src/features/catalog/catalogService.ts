@@ -21,6 +21,8 @@ type ProductRow = {
   features: string[];
   notes: string | null;
   keywords: string[];
+  shopee_id: string | null;
+  shopee_url: string | null;
   created_at: string;
 };
 type ProductImageRow = {
@@ -48,7 +50,7 @@ async function fetchProducts(): Promise<Product[]> {
     database.from("categories").select("id, name").eq("is_active", true),
     database
       .from("products")
-      .select("id, category_id, slug, name, short_description, description, price, compare_at_price, is_active, is_featured, badge, material, dimensions, production_time, features, notes, keywords, created_at")
+      .select("id, category_id, slug, name, short_description, description, price, compare_at_price, is_active, is_featured, badge, material, dimensions, production_time, features, notes, keywords, shopee_id, shopee_url, created_at")
       .eq("is_active", true)
       .order("created_at", { ascending: false }),
     database.from("product_images").select("*").order("sort_order"),
@@ -107,6 +109,8 @@ async function fetchProducts(): Promise<Product[]> {
       required: option.is_required,
     })),
     keywords: row.keywords ?? [],
+    ...(row.shopee_id ? { shopeeId: row.shopee_id } : {}),
+    ...(row.shopee_url ? { shopeeUrl: row.shopee_url } : {}),
     createdAt: row.created_at,
   }));
 }

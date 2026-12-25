@@ -1,6 +1,7 @@
 export const companyConfig = {
   name: "Criar3D.01",
   partner: "RF Tecnologia",
+  shopeeUrl: "https://shopee.com.br/ramonrodrigues594",
   whatsappNumbers: [
     { display: "(27) 99829-2347", number: "5527998292347" },
     { display: "(27) 99760-0847", number: "5527997600847" },
