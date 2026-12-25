@@ -95,6 +95,14 @@ type OptionDraft = {
   values: string;
   required: boolean;
 };
+type VariantDraft = {
+  name: string;
+  color: string;
+  price: string;
+  compareAtPrice: string;
+  shopeeId: string;
+  shopeeUrl: string;
+};
 type ProductDraft = {
   categoryId: string;
   name: string;
@@ -190,6 +198,7 @@ function AdminPage() {
   const [activeSection, setActiveSection] = useState<"products" | "orders" | "inventory">("products");
   const [draft, setDraft] = useState<ProductDraft>(emptyProduct);
   const [optionDrafts, setOptionDrafts] = useState<OptionDraft[]>([]);
+  const [variantDrafts, setVariantDrafts] = useState<VariantDraft[]>([]);
   const [loadingOptions, setLoadingOptions] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -416,6 +425,7 @@ function AdminPage() {
     });
     setFiles([]);
     setOptionDrafts([]);
+    setVariantDrafts([]);
     void database
       .from("product_options")
       .select("option_key,label,option_type,option_values,is_required")
@@ -436,7 +446,22 @@ function AdminPage() {
             required: option.is_required,
           })),
         );
-        setLoadingOptions(false);
+        void database
+          .from("product_variants")
+          .select("name,color,price,compare_at_price,shopee_id,shopee_url")
+          .eq("product_id", product.id)
+          .order("sort_order")
+          .then(({ data }) => {
+            setVariantDrafts((data ?? []).map((variant) => ({
+              name: variant.name,
+              color: variant.color ?? "",
+              price: String(variant.price),
+              compareAtPrice: variant.compare_at_price == null ? "" : String(variant.compare_at_price),
+              shopeeId: variant.shopee_id ?? "",
+              shopeeUrl: variant.shopee_url ?? "",
+            })));
+          })
+          .finally(() => setLoadingOptions(false));
       });
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -445,6 +470,7 @@ function AdminPage() {
     setEditingId(null);
     setDraft({ ...emptyProduct, categoryId: categories[0]?.id ?? "" });
     setOptionDrafts([]);
+    setVariantDrafts([]);
     setFiles([]);
   }
 
@@ -571,6 +597,24 @@ function AdminPage() {
       if (options.length) {
         const { error } = await database.from("product_options").insert(options);
         if (error) throw error;
+      }
+      const { error: clearVariantsError } = await database.from("product_variants").delete().eq("product_id", productId);
+      if (clearVariantsError && !clearVariantsError.message.includes("does not exist")) throw clearVariantsError;
+      const variants = variantDrafts
+        .filter((variant) => variant.name.trim() && Number(variant.price) >= 0)
+        .map((variant, index) => ({
+          product_id: productId,
+          name: variant.name.trim(),
+          color: variant.color.trim() || null,
+          price: Number(variant.price),
+          compare_at_price: variant.compareAtPrice.trim() ? Number(variant.compareAtPrice) : null,
+          shopee_id: variant.shopeeId.trim() || null,
+          shopee_url: variant.shopeeUrl.trim() || null,
+          sort_order: index,
+        }));
+      if (variants.length) {
+        const { error } = await database.from("product_variants").insert(variants);
+        if (error && !error.message.includes("does not exist")) throw error;
       }
       const { error: stockError } = await database.rpc("adjust_catalog_stock", {
         p_product_id: productId,
@@ -913,6 +957,26 @@ function AdminPage() {
               </span>
               {files.length > 0 && <span className="block text-xs text-muted-foreground">{files.map((file) => file.name).join(" · ")}</span>}
             </label>
+
+            <div className="rounded-xl border p-4">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <div><h3 className="font-medium">Variações e cores</h3><p className="text-xs text-muted-foreground">Cada variação pode ter preço e link próprio da Shopee.</p></div>
+                <Button type="button" variant="outline" size="sm" onClick={() => setVariantDrafts([...variantDrafts, { name: "", color: "", price: draft.price, compareAtPrice: "", shopeeId: "", shopeeUrl: "" }])}><Plus size={15} /> Adicionar</Button>
+              </div>
+              <div className="space-y-3">
+                {variantDrafts.map((variant, index) => (
+                  <div className="grid gap-3 rounded-lg bg-muted/50 p-3 sm:grid-cols-2" key={`${index}-${variant.name}`}>
+                    <Input placeholder="Nome da variação (ex.: 10 cm)" value={variant.name} onChange={(event) => setVariantDrafts(variantDrafts.map((item, i) => i === index ? { ...item, name: event.target.value } : item))} />
+                    <Input placeholder="Cor (ex.: Azul)" value={variant.color} onChange={(event) => setVariantDrafts(variantDrafts.map((item, i) => i === index ? { ...item, color: event.target.value } : item))} />
+                    <Input type="number" min="0" step="0.01" placeholder="Preço" value={variant.price} onChange={(event) => setVariantDrafts(variantDrafts.map((item, i) => i === index ? { ...item, price: event.target.value } : item))} />
+                    <Input type="number" min="0" step="0.01" placeholder="Preço anterior (opcional)" value={variant.compareAtPrice} onChange={(event) => setVariantDrafts(variantDrafts.map((item, i) => i === index ? { ...item, compareAtPrice: event.target.value } : item))} />
+                    <Input placeholder="ID da Shopee (opcional)" value={variant.shopeeId} onChange={(event) => setVariantDrafts(variantDrafts.map((item, i) => i === index ? { ...item, shopeeId: event.target.value } : item))} />
+                    <Input className="sm:col-span-2" placeholder="Link da Shopee desta variação" value={variant.shopeeUrl} onChange={(event) => setVariantDrafts(variantDrafts.map((item, i) => i === index ? { ...item, shopeeUrl: event.target.value } : item))} />
+                    <Button className="justify-self-end" type="button" size="icon" variant="ghost" aria-label="Remover variação" onClick={() => setVariantDrafts(variantDrafts.filter((_, i) => i !== index))}><Trash2 size={16} /></Button>
+                  </div>
+                ))}
+              </div>
+            </div>
 
             <div className="rounded-xl border p-4">
               <div className="mb-3 flex items-center justify-between gap-2">
