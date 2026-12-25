@@ -132,6 +132,10 @@ export function ProductGallery({ product }: { product: Product }) {
 export function ProductDetails({ product }: { product: Product }) {
   const cart = useCart();
   const [quantity, setQuantity] = useState(1);
+  const [variantId, setVariantId] = useState(product.variants[0]?.id ?? "");
+  const selectedVariant = product.variants.find((variant) => variant.id === variantId);
+  const currentPrice = selectedVariant?.price ?? product.price;
+  const currentShopeeUrl = selectedVariant?.shopeeUrl ?? product.shopeeUrl;
   const [options, setOptions] = useState<Record<string, string>>(() =>
     Object.fromEntries(
       product.options.filter((o) => o.type === "select").map((o) => [o.id, o.values?.[0] || ""]),
@@ -143,7 +147,8 @@ export function ProductDetails({ product }: { product: Product }) {
       toast.error(`Preencha: ${missing.label}.`);
       return;
     }
-    cart.add(product, quantity, options);
+    const cartProduct = selectedVariant ? { ...product, price: selectedVariant.price, compareAtPrice: selectedVariant.compareAtPrice } : product;
+    cart.add(cartProduct, quantity, options);
   };
   return (
     <main className="container details-page">
@@ -158,10 +163,25 @@ export function ProductDetails({ product }: { product: Product }) {
           <h1>{product.name}</h1>
           <p className="details-intro">{product.shortDescription}</p>
           <div className="details-price">
-            {product.options.length > 0 && <small>A partir de</small>}
-            <strong>{money(product.price)}</strong>
+            {(product.options.length > 0 || product.variants.length > 0) && <small>A partir de</small>}
+            <strong>{money(currentPrice)}</strong>
           </div>
           <p>{product.description}</p>
+          {product.variants.length > 0 && (
+            <fieldset className="product-options">
+              <legend>Escolha a variação</legend>
+              <label className="field">
+                Variação
+                <select value={variantId} onChange={(event) => setVariantId(event.target.value)}>
+                  {product.variants.map((variant) => (
+                    <option key={variant.id} value={variant.id}>
+                      {variant.name}{variant.color ? ` · ${variant.color}` : ""} — {money(variant.price)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </fieldset>
+          )}
           {product.options.length > 0 && (
             <fieldset className="product-options">
               <legend>Deixe com a sua personalidade</legend>
@@ -202,8 +222,8 @@ export function ProductDetails({ product }: { product: Product }) {
               <ShoppingBag /> Quero comprar
             </Button>
           </div>
-          {product.shopeeUrl && (
-            <a className="shopee-product-link" href={product.shopeeUrl} target="_blank" rel="noreferrer">
+          {currentShopeeUrl && (
+            <a className="shopee-product-link" href={currentShopeeUrl} target="_blank" rel="noreferrer">
               <ExternalLink size={17} /> Compre na Shopee
             </a>
           )}

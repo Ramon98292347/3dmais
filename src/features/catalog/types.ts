@@ -13,6 +13,15 @@ export interface ProductOption {
   values?: string[];
   required?: boolean;
 }
+export interface ProductVariant {
+  id: string;
+  name: string;
+  color?: string;
+  price: number;
+  compareAtPrice?: number;
+  shopeeId?: string;
+  shopeeUrl?: string;
+}
 export interface Product {
   id: string;
   slug: string;
@@ -32,6 +41,7 @@ export interface Product {
   notes?: string;
   images: ProductImage[];
   options: ProductOption[];
+  variants: ProductVariant[];
   keywords: string[];
   shopeeId?: string;
   shopeeUrl?: string;

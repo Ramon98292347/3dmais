@@ -43,11 +43,22 @@ type ProductOptionRow = {
   is_required: boolean;
   sort_order: number;
 };
+type ProductVariantRow = {
+  id: string;
+  product_id: string;
+  name: string;
+  color: string | null;
+  price: number | string;
+  compare_at_price: number | string | null;
+  shopee_id: string | null;
+  shopee_url: string | null;
+  sort_order: number;
+};
 
 const database = supabase as unknown as SupabaseClient;
 
 async function fetchProducts(): Promise<Product[]> {
-  const [categories, productRows, imageRows, optionRows] = await Promise.all([
+  const [categories, productRows, imageRows, optionRows, variantRows] = await Promise.all([
     database.from("categories").select("id, name").eq("is_active", true),
     database
       .from("products")
@@ -56,6 +67,7 @@ async function fetchProducts(): Promise<Product[]> {
       .order("created_at", { ascending: false }),
     database.from("product_images").select("*").order("sort_order"),
     database.from("product_options").select("*").order("sort_order"),
+    database.from("product_variants").select("*").eq("is_active", true).order("sort_order"),
   ]);
 
   for (const result of [categories, productRows, imageRows, optionRows]) {
@@ -76,6 +88,12 @@ async function fetchProducts(): Promise<Product[]> {
     const options = optionsByProduct.get(option.product_id) ?? [];
     options.push(option);
     optionsByProduct.set(option.product_id, options);
+  }
+  const variantsByProduct = new Map<string, ProductVariantRow[]>();
+  for (const variant of (variantRows.error ? [] : variantRows.data) as ProductVariantRow[]) {
+    const variants = variantsByProduct.get(variant.product_id) ?? [];
+    variants.push(variant);
+    variantsByProduct.set(variant.product_id, variants);
   }
 
   return (productRows.data as ProductRow[]).map((row) => ({
@@ -108,6 +126,15 @@ async function fetchProducts(): Promise<Product[]> {
       type: option.option_type,
       values: option.option_values,
       required: option.is_required,
+    })),
+    variants: (variantsByProduct.get(row.id) ?? []).map((variant) => ({
+      id: variant.id,
+      name: variant.name,
+      ...(variant.color ? { color: variant.color } : {}),
+      price: Number(variant.price),
+      ...(variant.compare_at_price === null ? {} : { compareAtPrice: Number(variant.compare_at_price) }),
+      ...(variant.shopee_id ? { shopeeId: variant.shopee_id } : {}),
+      ...(variant.shopee_url ? { shopeeUrl: variant.shopee_url } : {}),
     })),
     keywords: row.keywords ?? [],
     ...(row.shopee_id ? { shopeeId: row.shopee_id } : {}),

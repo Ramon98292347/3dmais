@@ -76,6 +76,20 @@ create table if not exists public.product_options (
     check (option_type <> 'select' or cardinality(option_values) > 0)
 );
 
+create table if not exists public.product_variants (
+  id uuid primary key default gen_random_uuid(),
+  product_id uuid not null references public.products(id) on delete cascade,
+  name text not null check (length(btrim(name)) between 1 and 120),
+  color text,
+  price numeric(12, 2) not null check (price >= 0),
+  compare_at_price numeric(12, 2),
+  shopee_id text,
+  shopee_url text,
+  is_active boolean not null default true,
+  sort_order integer not null default 0,
+  created_at timestamptz not null default now()
+);
+
 create unique index if not exists product_images_one_cover_per_product
   on public.product_images (product_id)
   where is_cover;
@@ -123,6 +137,7 @@ alter table public.categories enable row level security;
 alter table public.products enable row level security;
 alter table public.product_images enable row level security;
 alter table public.product_options enable row level security;
+alter table public.product_variants enable row level security;
 
 drop policy if exists categories_public_read on public.categories;
 create policy categories_public_read
@@ -166,10 +181,21 @@ create policy product_options_public_read
     )
   );
 
+drop policy if exists product_variants_public_read on public.product_variants;
+create policy product_variants_public_read
+  on public.product_variants for select to anon, authenticated
+  using (
+    is_active and exists (
+      select 1 from public.products p
+      where p.id = product_variants.product_id and p.is_active
+    )
+  );
+
 revoke all on table public.categories from public, anon, authenticated;
 revoke all on table public.products from public, anon, authenticated;
 revoke all on table public.product_images from public, anon, authenticated;
 revoke all on table public.product_options from public, anon, authenticated;
+revoke all on table public.product_variants from public, anon, authenticated;
 
 grant select on table public.categories to anon, authenticated;
 grant select (
@@ -179,14 +205,17 @@ grant select (
 ) on table public.products to anon, authenticated;
 grant select on table public.product_images to anon, authenticated;
 grant select on table public.product_options to anon, authenticated;
+grant select on table public.product_variants to anon, authenticated;
 grant all on table public.categories to service_role;
 grant all on table public.products to service_role;
 grant all on table public.product_images to service_role;
 grant all on table public.product_options to service_role;
+grant all on table public.product_variants to service_role;
 
 comment on table public.categories is 'Categorias públicas do catálogo.';
 comment on table public.products is 'Produtos do catálogo; produtos inativos não são públicos.';
 comment on table public.product_images is 'Imagens e ordem da galeria de cada produto.';
 comment on table public.product_options is 'Campos de personalização disponíveis por produto.';
+comment on table public.product_variants is 'Variações comerciais com preço, cor e link de compra.';
 
 commit;
