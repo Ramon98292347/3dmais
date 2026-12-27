@@ -82,3 +82,51 @@ export const submitOrderToWebhook = createServerFn({ method: "POST" })
       clearTimeout(timeout);
     }
   });
+
+export const createMercadoPagoPreference = createServerFn({ method: "POST" })
+  .validator((input: unknown) => {
+    const parsed = orderPayloadSchema.safeParse(input);
+    if (!parsed.success) throw new Error("Confira os dados do pedido.");
+    return parsed.data;
+  })
+  .handler(async ({ data }) => {
+    const token = process.env["MERCADO_PAGO_ACCESS_TOKEN"]?.trim();
+    const siteUrl = (process.env["PUBLIC_SITE_URL"]?.trim() || "https://3dmais.vercel.app").replace(/\/$/, "");
+    if (!token) return { success: false as const, error: "payment_not_configured" as const };
+
+    const response = await fetch("https://api.mercadopago.com/checkout/preferences", {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${token}`,
+        "content-type": "application/json",
+        accept: "application/json",
+        "x-idempotency-key": data.orderId,
+      },
+      body: JSON.stringify({
+        external_reference: data.orderId,
+        items: data.items.map((item) => ({
+          id: item.productId,
+          title: item.name,
+          quantity: item.quantity,
+          currency_id: "BRL",
+          unit_price: item.unitPrice,
+        })),
+        payer: { name: data.customer.name },
+        back_urls: {
+          success: `${siteUrl}/catalogo?pagamento=sucesso`,
+          pending: `${siteUrl}/catalogo?pagamento=pendente`,
+          failure: `${siteUrl}/catalogo?pagamento=falhou`,
+        },
+        auto_return: "approved",
+        notification_url: `${siteUrl}/api/mercado-pago/webhook`,
+      }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!response.ok) {
+      console.error("Mercado Pago recusou a preferência.", response.status, await response.text());
+      return { success: false as const, error: "payment_unavailable" as const };
+    }
+    const preference = (await response.json()) as { init_point?: string };
+    if (!preference.init_point) return { success: false as const, error: "payment_unavailable" as const };
+    return { success: true as const, initPoint: preference.init_point };
+  });

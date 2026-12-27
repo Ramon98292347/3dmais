@@ -1,6 +1,8 @@
 import type { CartItem, CustomerData, OrderPayload } from "../catalog/types";
 import { cartTotal, variantLabel } from "../cart/cartLogic";
-import { submitOrderToWebhook } from "./checkout.functions";
+import { createMercadoPagoPreference, submitOrderToWebhook } from "./checkout.functions";
+
+export { createMercadoPagoPreference } from "./checkout.functions";
 
 export interface PostalAddress {
   address: string;

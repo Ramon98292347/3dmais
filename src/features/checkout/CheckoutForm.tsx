@@ -15,6 +15,7 @@ import type { CustomerData } from "../catalog/types";
 import { money } from "../catalog/catalogService";
 import {
   createOrderPayload,
+  createMercadoPagoPreference,
   checkoutService,
   lookupPostalCode,
   validateCustomer,
@@ -52,6 +53,7 @@ const states = [
 export function CheckoutForm({ onBack, onClose }: { onBack: () => void; onClose: () => void }) {
   const cart = useCart();
   const sendOrder = useServerFn(checkoutService.submitOrder);
+  const createPreference = useServerFn(createMercadoPagoPreference);
   const [customer, setCustomer] = useState<CustomerData>({
     name: "",
     whatsapp: "",
@@ -148,6 +150,15 @@ export function CheckoutForm({ onBack, onClose }: { onBack: () => void; onClose:
     try {
       const payload = createOrderPayload(customer, cart.items, notes, orderId ?? undefined);
       setOrderId(payload.orderId);
+      const payment = await createPreference({ data: payload });
+      if (!payment.success) {
+        setSubmitError(
+          payment.error === "payment_not_configured"
+            ? "O pagamento ainda não foi configurado no servidor."
+            : "Não foi possível abrir o pagamento. Tente novamente.",
+        );
+        return;
+      }
       const result = await sendOrder({ data: payload });
       if (!result.success) {
         setSubmitError(
@@ -163,8 +174,7 @@ export function CheckoutForm({ onBack, onClose }: { onBack: () => void; onClose:
         // The order can still complete when browser storage is unavailable.
       }
       setLastOrderId(payload.orderId);
-      cart.clear();
-      setStage("success");
+      window.location.assign(payment.initPoint);
     } catch {
       setSubmitError("Não foi possível enviar o pedido. Confira sua conexão e tente novamente.");
     } finally {
@@ -382,18 +392,17 @@ export function CheckoutForm({ onBack, onClose }: { onBack: () => void; onClose:
             {busy ? (
               <>
                 <LoaderCircle className="animate-spin" />
-                Enviando pedido...
+                Abrindo pagamento...
               </>
             ) : (
               <>
-                Enviar pedido <ArrowRight />
+                Pagar com Mercado Pago <ArrowRight />
               </>
             )}
           </Button>
         )}
         <p className="checkout-disclaimer">
-          Sem pagamento nesta etapa. Ao finalizar, seus dados serão enviados à loja para atendimento
-          do pedido.
+          Você será direcionado ao Mercado Pago para concluir com Pix, cartão ou boleto.
         </p>
       </div>
     </>
