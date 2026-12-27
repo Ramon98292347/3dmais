@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
@@ -180,15 +180,26 @@ export function CatalogPage({
   const [price, setPrice] = useState("all");
   const [sort, setSort] = useState("recent");
   const [filterOpen, setFilterOpen] = useState(false);
+  const [page, setPage] = useState(1);
+  const pageSize = 12;
   const categories = [...new Set(products.map((product) => product.category))].sort((a, b) =>
     a.localeCompare(b, "pt-BR"),
   );
   const results = filterProducts(products, { query, category, price, sort });
+  const pageCount = Math.max(1, Math.ceil(results.length / pageSize));
+  const visibleResults = results.slice((page - 1) * pageSize, page * pageSize);
+  useEffect(() => {
+    setPage(1);
+  }, [query, category, price, sort]);
+  useEffect(() => {
+    setPage((current) => Math.min(current, pageCount));
+  }, [pageCount]);
   const reset = () => {
     setQuery("");
     setCategory("Todos");
     setPrice("all");
     setSort("recent");
+    setPage(1);
   };
   const filterPanel = (
     <>
@@ -401,7 +412,11 @@ export function CatalogPage({
                   <X />
                 </Button>
               )}
-              <span>Feitos para surpreender.</span>
+              <span>
+                {results.length > 0
+                  ? `Mostrando ${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, results.length)}`
+                  : "Feitos para surpreender."}
+              </span>
             </div>
             {isPending ? (
               <div className="product-grid">
@@ -417,7 +432,7 @@ export function CatalogPage({
               </div>
             ) : results.length ? (
               <div className="product-grid">
-                {results.map((product) => (
+                {visibleResults.map((product) => (
                   <ProductCard product={product} key={product.id} />
                 ))}
               </div>
@@ -431,9 +446,41 @@ export function CatalogPage({
                 </Button>
               </div>
             )}
-            <p className="catalog-end">
-              Você viu todos os {results.length} produtos desta seleção.
-            </p>
+            {results.length > 0 && (
+              <nav className="catalog-pagination" aria-label="Paginação do catálogo">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={page === 1}
+                  onClick={() => setPage((current) => Math.max(1, current - 1))}
+                >
+                  <ChevronLeft size={15} /> Anterior
+                </Button>
+                <div className="catalog-page-numbers">
+                  {Array.from({ length: pageCount }, (_, index) => index + 1).map((number) => (
+                    <button
+                      type="button"
+                      className={number === page ? "active" : ""}
+                      aria-label={`Página ${number}`}
+                      aria-current={number === page ? "page" : undefined}
+                      key={number}
+                      onClick={() => setPage(number)}
+                    >
+                      {number}
+                    </button>
+                  ))}
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={page === pageCount}
+                  onClick={() => setPage((current) => Math.min(pageCount, current + 1))}
+                >
+                  Próxima <ChevronRightIcon size={15} />
+                </Button>
+              </nav>
+            )}
+            <p className="catalog-end">Escolha uma categoria ou avance para ver mais produtos.</p>
           </div>
         </div>
       </section>
