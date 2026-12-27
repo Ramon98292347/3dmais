@@ -1,4 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { supabase } from "@/integrations/supabase/client";
+
+const database = supabase as unknown as SupabaseClient;
+const orderNotificationUrl = "https://n8n-n8n.ynlng8.easypanel.host/webhook/3dmais";
 
 export const Route = createFileRoute("/api/mercado-pago/webhook")({
   server: {
@@ -24,9 +29,51 @@ export const Route = createFileRoute("/api/mercado-pago/webhook")({
           });
           if (!result.ok) return new Response(null, { status: 502 });
           const payment = await result.json();
-          console.info("Mercado Pago: pagamento notificado", {
-            id: payment.id, status: payment.status, reference: payment.external_reference,
+          const reference = String(payment.external_reference ?? "");
+          if (!/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(reference)) {
+            console.error("Mercado Pago: referência do pedido inválida", reference);
+            return new Response(null, { status: 422 });
+          }
+          const { data: order, error: paymentError } = await database.rpc("record_catalog_payment", {
+            p_order_id: reference,
+            p_payment_id: String(payment.id),
+            p_payment_status: String(payment.status ?? ""),
+            p_payment_status_detail: String(payment.status_detail ?? ""),
+            p_amount: Number(payment.transaction_amount),
+            p_currency: String(payment.currency_id ?? ""),
           });
+          if (paymentError || !order) {
+            console.error("Mercado Pago: não foi possível registrar o pagamento", paymentError?.message);
+            return new Response(null, { status: 502 });
+          }
+          console.info("Mercado Pago: pagamento notificado", {
+            id: payment.id, status: payment.status, reference,
+          });
+          if (payment.status === "approved") {
+            const controller = new AbortController();
+            const timeout = setTimeout(() => controller.abort(), 15_000);
+            try {
+              const notify = await fetch(orderNotificationUrl, {
+                method: "POST",
+                headers: { "content-type": "application/json", accept: "application/json" },
+                body: JSON.stringify({
+                  event: "order.paid",
+                  payment: {
+                    id: String(payment.id),
+                    status: payment.status,
+                    statusDetail: payment.status_detail,
+                    amount: payment.transaction_amount,
+                    currency: payment.currency_id,
+                  },
+                  order,
+                }),
+                signal: controller.signal,
+              });
+              if (!notify.ok) return new Response(null, { status: 502 });
+            } finally {
+              clearTimeout(timeout);
+            }
+          }
           return new Response(null, { status: 204 });
         }
         const expectedId = process.env["MERCADO_PAGO_TEST_ORDER_ID"]?.trim();

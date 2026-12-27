@@ -51,6 +51,9 @@ type OrderRow = {
   order_id: string;
   created_at: string;
   status: "received" | "processing" | "ready" | "completed" | "cancelled";
+  payment_status?: "pending" | "approved" | "rejected";
+  mercado_pago_payment_id?: string | null;
+  payment_status_detail?: string | null;
   customer: {
     name: string;
     whatsapp: string;
@@ -775,6 +778,9 @@ function AdminPage() {
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
                   <strong className="text-lg text-primary">{money(Number(order.subtotal))}</strong>
+                  <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${order.payment_status === "approved" ? "bg-emerald-100 text-emerald-700" : order.payment_status === "rejected" ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-700"}`}>
+                    {order.payment_status === "approved" ? "Pagamento aprovado" : order.payment_status === "rejected" ? "Pagamento recusado" : "Pagamento pendente"}
+                  </span>
                   <select aria-label={`Status do pedido ${order.order_id.slice(0, 8)}`} className="h-9 rounded-md border border-input bg-background px-2 text-sm" value={order.status ?? "received"} onChange={(event) => void updateOrderStatus(order.order_id, event.target.value as OrderRow["status"])}>
                     {(order.status === "received"
                       ? [["received", "Recebido"], ["processing", "Em produção"], ["cancelled", "Cancelado"]]

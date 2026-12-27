@@ -1,6 +1,6 @@
 # Implantação: pagamento e frete na Criar3D
 
-Status: preparação. Pagamento online, cotação automática e promoções ainda não estão ativos.
+Status: Checkout Pro em teste. O pagamento cria a preferência e o webhook registra a confirmação; a virada para produção depende da validação final.
 
 ## Diagnóstico do Checkout Pro com API de Pedidos
 
@@ -16,7 +16,7 @@ Abra o link em janela anônima, sem entrar na conta do Mercado Pago, e siga o [g
 
 Resultado confirmado na API: order de teste processada e acreditada, pedido de R$ 74,99, pagamento simulado em 2 parcelas totalizando R$ 82,22.
 
-Para testar a notificação real, publique a rota de diagnóstico `/api/mercado-pago/webhook` em um ambiente HTTPS de teste, configure o evento **Order** na aba **Teste** do Mercado Pago e coloque o segredo, token de teste, ID e referência da order nas variáveis privadas do servidor. A rota rejeita assinaturas inválidas e apenas registra se a confirmação confere; ela não cria pedido de produção nem avisa o n8n. Use o reenvio de uma notificação da order configurada para testar a conciliação completa.
+Para testar a notificação real, publique a rota `/api/mercado-pago/webhook` em um ambiente HTTPS de teste, configure o evento **Pagamentos (legacy)** na aba **Teste** do Mercado Pago e coloque o segredo e o token nas variáveis privadas do servidor. A rota valida a assinatura, consulta o pagamento na API, grava o status no Supabase e só avisa o n8n quando o pagamento está aprovado.
 
 ## Antes de iniciar
 

@@ -28,7 +28,6 @@ const orderPayloadSchema = z.object({
   createdAt: z.string().datetime(),
 });
 
-const webhookUrl = "https://n8n-n8n.ynlng8.easypanel.host/webhook/3dmais";
 const database = supabase as unknown as SupabaseClient;
 
 export const submitOrderToWebhook = createServerFn({ method: "POST" })
@@ -62,25 +61,7 @@ export const submitOrderToWebhook = createServerFn({ method: "POST" })
       return { success: false, error: "history_unavailable" as const };
     }
 
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 15_000);
-    try {
-      const response = await fetch(webhookUrl, {
-        method: "POST",
-        headers: { "content-type": "application/json", "accept": "application/json" },
-        body: JSON.stringify({ event: "order.created", ...data }),
-        signal: controller.signal,
-      });
-      if (!response.ok) {
-        throw new Error(`Webhook respondeu com status ${response.status}.`);
-      }
-      return { success: true, orderId: data.orderId };
-    } catch (error) {
-      console.error("Falha ao enviar pedido ao webhook do n8n.", error);
-      return { success: false, error: "webhook_unavailable" as const };
-    } finally {
-      clearTimeout(timeout);
-    }
+    return { success: true, orderId: data.orderId };
   });
 
 export const createMercadoPagoPreference = createServerFn({ method: "POST" })
