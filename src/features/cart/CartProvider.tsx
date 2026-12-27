@@ -9,7 +9,7 @@ interface CartContextValue {
   subtotal: number;
   open: boolean;
   setOpen: (open: boolean) => void;
-  add: (product: Product, quantity?: number, options?: Record<string, string>) => void;
+  add: (product: Product, quantity?: number, options?: Record<string, string>, variantId?: string) => void;
   update: (key: string, quantity: number) => void;
   remove: (key: string) => void;
   clear: () => void;
@@ -50,8 +50,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
         // Private browsing or quota limits must not interrupt shopping.
       }
   }, [items, ready]);
-  const add = (product: Product, quantity = 1, options: Record<string, string> = {}) => {
-    setItems((prev) => addCartItem(prev, product, quantity, options));
+  const add = (product: Product, quantity = 1, options: Record<string, string> = {}, variantId?: string) => {
+    if (product.variants?.length && !product.variants.some((variant) => variant.id === variantId)) {
+      toast.error("Escolha uma variação.");
+      return;
+    }
+    setItems((prev) => addCartItem(prev, product, quantity, options, variantId));
     toast.success("Produto adicionado ao carrinho.", {
       action: { label: "Ver carrinho", onClick: () => setOpen(true) },
     });

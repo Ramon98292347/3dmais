@@ -5,6 +5,7 @@ import { Drawer, ProductPhoto, QuantitySelector } from "../catalog/controls";
 import { money } from "../catalog/catalogService";
 import { CheckoutForm } from "../checkout/CheckoutForm";
 import { useCart } from "./CartProvider";
+import { variantLabel } from "./cartLogic";
 export function CartDrawer() {
   const cart = useCart();
   const [checkout, setCheckout] = useState(false);
@@ -31,6 +32,7 @@ export function CartDrawer() {
                 </div>
                 <div className="cart-item-content">
                   <strong>{item.product.name}</strong>
+                  {item.variantId && <small>Variação: {variantLabel(item)}</small>}
                   {Object.entries(item.selectedOptions)
                     .filter(([, value]) => value)
                     .map(([key, value]) => (

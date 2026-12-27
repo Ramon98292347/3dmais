@@ -23,5 +23,5 @@ export const Route = createFileRoute("/catalogo/$slug")({
 });
 function ProductPage() {
   const product = Route.useLoaderData();
-  return <ProductDetails product={product} />;
+  return <ProductDetails key={product.id} product={product} />;
 }

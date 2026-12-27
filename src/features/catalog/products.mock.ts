@@ -121,6 +121,7 @@ export const products: Product[] = seeds.map(
         isCover: false,
       },
     ],
+    variants: [],
     options:
       badge === "PERSONALIZÁVEL"
         ? [

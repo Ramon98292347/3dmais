@@ -1,5 +1,5 @@
 import type { CartItem, CustomerData, OrderPayload } from "../catalog/types";
-import { cartTotal } from "../cart/cartLogic";
+import { cartTotal, variantLabel } from "../cart/cartLogic";
 import { submitOrderToWebhook } from "./checkout.functions";
 
 export interface PostalAddress {
@@ -59,7 +59,7 @@ export function createOrderPayload(
         Object.entries(item.selectedOptions).map(([optionId, value]) => [
           item.product.options.find((option) => option.id === optionId)?.label ?? optionId,
           value,
-        ]),
+        ]).concat(item.variantId ? [["Variação", variantLabel(item) ?? ""]] : []),
       ),
     })),
     notes,

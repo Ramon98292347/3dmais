@@ -117,6 +117,25 @@ describe("Catalog rules", () => {
     expect(items.length).toBe(2);
     expect(cartTotal(items)).toBeCloseTo(449.7);
   });
+  it("keeps variants separate and restores their latest catalog prices", () => {
+    const withVariants = {
+      ...product,
+      variants: [
+        { id: "blue", name: "Com base", color: "Azul", price: 80 },
+        { id: "red", name: "Com base", color: "Vermelho", price: 90 },
+      ],
+    };
+    expect(addCartItem([], withVariants, 1, {})).toEqual([]);
+    const items = addCartItem(addCartItem([], withVariants, 1, {}, "blue"), withVariants, 1, {}, "red");
+    expect(items).toHaveLength(2);
+    const updated = { ...withVariants, variants: [{ ...withVariants.variants[0]!, price: 85 }] };
+    const restored = restoreCart(JSON.stringify(items), [updated]);
+    expect(restored.map((item) => item.variantId)).toEqual(["blue"]);
+    expect(cartTotal(restored)).toBe(85);
+    expect(createOrderPayload(customer, restored, "").items[0]?.selectedOptions).toEqual({
+      Variação: "Com base · Azul",
+    });
+  });
   it("builds the required payload without freight or payment", () => {
     const orderId = "00000000-0000-4000-8000-000000000001";
     const payload = createOrderPayload(customer, addCartItem([], product, 2, {}), "Teste", orderId);

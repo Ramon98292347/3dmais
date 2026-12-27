@@ -10,6 +10,7 @@ import {
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { useCart } from "../cart/CartProvider";
+import { variantLabel } from "../cart/cartLogic";
 import type { CustomerData } from "../catalog/types";
 import { money } from "../catalog/catalogService";
 import {
@@ -338,6 +339,7 @@ export function CheckoutForm({ onBack, onClose }: { onBack: () => void; onClose:
                 <div key={item.key}>
                   <div>
                     <strong>{item.product.name}</strong>
+                    {item.variantId && <small>Variação: {variantLabel(item)}</small>}
                     <small>
                       {item.quantity} × {money(item.product.price)}
                     </small>

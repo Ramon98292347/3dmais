@@ -65,7 +65,7 @@ export function ProductCard({ product }: { product: Product }) {
         </Link>
         <p>{product.shortDescription}</p>
         <div className="price-line">
-          {product.options.length > 0 && <small>A partir de</small>}
+          {(product.options.length > 0 || product.variants?.length > 0) && <small>A partir de</small>}
           <strong>{money(product.price)}</strong>
         </div>
         <div className="product-actions">
@@ -74,7 +74,7 @@ export function ProductCard({ product }: { product: Product }) {
               Ver detalhes
             </Link>
           </Button>
-          {product.options.length ? (
+          {product.options.length || product.variants?.length ? (
             <Button asChild>
               <Link to="/catalogo/$slug" params={{ slug: product.slug }}>
                 <ShoppingBag />

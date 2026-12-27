@@ -147,8 +147,7 @@ export function ProductDetails({ product }: { product: Product }) {
       toast.error(`Preencha: ${missing.label}.`);
       return;
     }
-    const cartProduct = selectedVariant ? { ...product, price: selectedVariant.price, compareAtPrice: selectedVariant.compareAtPrice } : product;
-    cart.add(cartProduct, quantity, options);
+    cart.add(product, quantity, options, selectedVariant?.id);
   };
   return (
     <main className="container details-page">

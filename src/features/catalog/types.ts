@@ -52,6 +52,7 @@ export interface CartItem {
   product: Product;
   quantity: number;
   selectedOptions: Record<string, string>;
+  variantId?: string;
 }
 export interface CustomerData {
   name: string;
