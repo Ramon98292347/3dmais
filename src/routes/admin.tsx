@@ -1,13 +1,14 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
-import { ArrowLeft, Box, Boxes, ClipboardList, ImagePlus, LogOut, Plus, Save, ShieldCheck, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Box, Boxes, ClipboardList, ImagePlus, LogOut, Plus, Save, Search, ShieldCheck, ShoppingCart, Trash2, TrendingUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { pageHead } from "@/features/catalog/config";
 import { money } from "@/features/catalog/catalogService";
+import { createAdminProductImageUpload } from "@/features/admin/admin.functions";
 
 export const Route = createFileRoute("/admin")({
   head: () => pageHead("Administração | Criar3D.01", "Gerencie produtos e categorias."),
@@ -15,8 +16,6 @@ export const Route = createFileRoute("/admin")({
 });
 
 const database = supabase as unknown as SupabaseClient;
-const bucket = "product-images";
-
 type CategoryRow = {
   id: string;
   name: string;
@@ -209,6 +208,11 @@ function AdminPage() {
   const [busy, setBusy] = useState(false);
   const [pageError, setPageError] = useState("");
   const [notice, setNotice] = useState("");
+  const [productQuery, setProductQuery] = useState("");
+  const [productVisibility, setProductVisibility] = useState<"all" | "published" | "draft">("all");
+  const [orderQuery, setOrderQuery] = useState("");
+  const [orderPayment, setOrderPayment] = useState<"all" | "approved" | "pending" | "rejected">("all");
+  const [orderStatusFilter, setOrderStatusFilter] = useState<"all" | OrderRow["status"]>("all");
 
   useEffect(() => {
     let active = true;
@@ -559,22 +563,21 @@ function AdminPage() {
     }
 
     try {
-      const uploadedPaths: string[] = [];
       const newImages = [];
       for (const [index, file] of files.entries()) {
-        const extension = file.name.split(".").pop()?.toLowerCase() || "jpg";
-        const path = `${productId}/${crypto.randomUUID()}.${extension}`;
-        const { error } = await supabase.storage.from(bucket).upload(path, file, {
-          contentType: file.type,
-          cacheControl: "3600",
-          upsert: false,
-        });
-        if (error) throw error;
-        uploadedPaths.push(path);
-        const { data } = supabase.storage.from(bucket).getPublicUrl(path);
+        if (!session?.access_token) throw new Error("Sua sessão expirou. Entre novamente no painel.");
+        const upload = await createAdminProductImageUpload({ data: {
+          accessToken: session.access_token,
+          productId,
+          fileName: file.name,
+          contentType: file.type as "image/jpeg" | "image/png" | "image/webp",
+          size: file.size,
+        } });
+        const response = await fetch(upload.uploadUrl, { method: "PUT", headers: { "Content-Type": file.type }, body: file });
+        if (!response.ok) throw new Error("Não foi possível enviar uma das imagens para o R2.");
         newImages.push({
           product_id: productId,
-          url: data.publicUrl,
+          url: upload.publicUrl,
           alt: draft.name.trim(),
           sort_order: (currentImageCount.count ?? 0) + index,
           is_cover: (currentImageCount.count ?? 0) === 0 && index === 0,
@@ -642,6 +645,34 @@ function AdminPage() {
     if (error) setPageError(error.message);
     else await loadDashboard();
   }
+
+  const normalizedProductQuery = productQuery.trim().toLocaleLowerCase("pt-BR");
+  const visibleProducts = products.filter((product) => {
+    const matchesQuery = !normalizedProductQuery || [product.name, product.slug, product.short_description]
+      .join(" ")
+      .toLocaleLowerCase("pt-BR")
+      .includes(normalizedProductQuery);
+    const matchesVisibility = productVisibility === "all"
+      || (productVisibility === "published" && product.is_active)
+      || (productVisibility === "draft" && !product.is_active);
+    return matchesQuery && matchesVisibility;
+  });
+  const normalizedOrderQuery = orderQuery.trim().toLocaleLowerCase("pt-BR");
+  const visibleOrders = orders.filter((order) => {
+    const matchesQuery = !normalizedOrderQuery || [
+      order.customer.name,
+      order.customer.whatsapp,
+      order.order_id,
+      order.customer.city,
+    ].join(" ").toLocaleLowerCase("pt-BR").includes(normalizedOrderQuery);
+    const matchesPayment = orderPayment === "all" || order.payment_status === orderPayment;
+    const matchesStatus = orderStatusFilter === "all" || order.status === orderStatusFilter;
+    return matchesQuery && matchesPayment && matchesStatus;
+  });
+  const approvedOrders = orders.filter((order) => order.payment_status === "approved");
+  const pendingOrders = orders.filter((order) => order.payment_status !== "approved");
+  const approvedRevenue = approvedOrders.reduce((total, order) => total + Number(order.subtotal), 0);
+  const lowStockCount = products.filter((product) => product.track_stock && product.stock_quantity <= product.low_stock_threshold).length;
 
   if (!authReady || !bootstrapChecked || checkingAdmin) {
     return <main className="mx-auto min-h-[70vh] max-w-5xl px-4 py-16">Carregando administração…</main>;
@@ -762,14 +793,24 @@ function AdminPage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-xl font-semibold">Histórico de pedidos</h2>
-                <p className="mt-1 text-sm text-muted-foreground">Pedidos mais recentes primeiro. O painel exibe até os últimos 100.</p>
+                <p className="mt-1 text-sm text-muted-foreground">{visibleOrders.length} pedido(s) encontrado(s). O painel exibe até os últimos 100.</p>
               </div>
               <Button variant="outline" onClick={() => void loadDashboard()}>Atualizar</Button>
             </div>
+            <div className="mt-5 grid gap-3 sm:grid-cols-3">
+              <div className="rounded-xl bg-primary/5 p-4"><p className="text-xs text-muted-foreground">Receita aprovada</p><strong className="mt-1 block text-xl text-primary">{money(approvedRevenue)}</strong></div>
+              <div className="rounded-xl bg-amber-500/5 p-4"><p className="text-xs text-muted-foreground">Aguardando pagamento</p><strong className="mt-1 block text-xl">{pendingOrders.length}</strong></div>
+              <div className="rounded-xl bg-emerald-500/5 p-4"><p className="text-xs text-muted-foreground">Pagamentos aprovados</p><strong className="mt-1 block text-xl">{approvedOrders.length}</strong></div>
+            </div>
+            <div className="mt-4 grid gap-3 md:grid-cols-[minmax(0,1fr)_180px_180px]">
+              <label className="relative block"><Search size={16} className="absolute left-3 top-3 text-muted-foreground" /><Input className="pl-9" placeholder="Buscar por cliente, WhatsApp ou pedido" value={orderQuery} onChange={(event) => setOrderQuery(event.target.value)} /></label>
+              <select className="h-10 rounded-md border border-input bg-background px-3 text-sm" value={orderPayment} onChange={(event) => setOrderPayment(event.target.value as typeof orderPayment)}><option value="all">Todos pagamentos</option><option value="approved">Aprovados</option><option value="pending">Pendentes</option><option value="rejected">Recusados</option></select>
+              <select className="h-10 rounded-md border border-input bg-background px-3 text-sm" value={orderStatusFilter} onChange={(event) => setOrderStatusFilter(event.target.value as typeof orderStatusFilter)}><option value="all">Todos status</option><option value="received">Recebidos</option><option value="processing">Em produção</option><option value="ready">Prontos</option><option value="completed">Concluídos</option><option value="cancelled">Cancelados</option></select>
+            </div>
           </header>
           {ordersError && <p role="alert" className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-4 text-sm text-amber-800">{ordersError}</p>}
-          {!ordersError && !orders.length && <p className="rounded-2xl border bg-card p-8 text-center text-sm text-muted-foreground">Nenhum pedido recebido ainda.</p>}
-          {!ordersError && orders.map((order) => (
+          {!ordersError && !visibleOrders.length && <p className="rounded-2xl border bg-card p-8 text-center text-sm text-muted-foreground">Nenhum pedido encontrado.</p>}
+          {!ordersError && visibleOrders.map((order) => (
             <article key={order.order_id} className="rounded-2xl border bg-card p-5 shadow-sm md:p-7">
               <header className="flex flex-wrap items-start justify-between gap-3 border-b pb-4">
                 <div>
@@ -862,6 +903,12 @@ function AdminPage() {
         </section>
       ) : (
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1.35fr)_minmax(300px,0.65fr)]">
+        <section className="lg:col-span-2 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="rounded-2xl border bg-card p-5 shadow-sm"><div className="flex items-center justify-between"><span className="text-sm text-muted-foreground">Produtos cadastrados</span><Box size={18} className="text-primary" /></div><strong className="mt-2 block text-2xl">{products.length}</strong><p className="text-xs text-muted-foreground">{products.filter((product) => product.is_active).length} publicados</p></div>
+          <div className="rounded-2xl border bg-card p-5 shadow-sm"><div className="flex items-center justify-between"><span className="text-sm text-muted-foreground">Pedidos aprovados</span><ShoppingCart size={18} className="text-emerald-600" /></div><strong className="mt-2 block text-2xl">{approvedOrders.length}</strong><p className="text-xs text-muted-foreground">{money(approvedRevenue)} recebidos</p></div>
+          <div className="rounded-2xl border bg-card p-5 shadow-sm"><div className="flex items-center justify-between"><span className="text-sm text-muted-foreground">Estoque baixo</span><AlertTriangle size={18} className="text-amber-600" /></div><strong className="mt-2 block text-2xl">{lowStockCount}</strong><p className="text-xs text-muted-foreground">Produtos precisam de reposição</p></div>
+          <div className="rounded-2xl border bg-card p-5 shadow-sm"><div className="flex items-center justify-between"><span className="text-sm text-muted-foreground">Pedidos recentes</span><TrendingUp size={18} className="text-primary" /></div><strong className="mt-2 block text-2xl">{orders.length}</strong><p className="text-xs text-muted-foreground">Últimos 100 pedidos</p></div>
+        </section>
         <section className="rounded-2xl border bg-card p-5 shadow-sm md:p-7">
           <div className="mb-6 flex items-start justify-between gap-4">
             <div>
@@ -1025,8 +1072,9 @@ function AdminPage() {
             </ul>
           </section>
           <section className="rounded-2xl border bg-card p-5 shadow-sm">
-            <div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-semibold">Produtos</h2><span className="text-sm text-muted-foreground">{products.length}</span></div>
-            {products.length ? <ul className="space-y-3">{products.map((product) => <li key={product.id} className="flex items-start justify-between gap-3 border-b pb-3"><div className="min-w-0"><p className="truncate font-medium">{product.name}</p><p className="text-xs text-muted-foreground">R$ {Number(product.price).toFixed(2)} · {product.is_active ? "Publicado" : "Rascunho"}</p></div><div className="flex shrink-0 gap-1"><Button size="sm" variant="outline" onClick={() => editProduct(product)}>Editar</Button><Button size="sm" variant="ghost" onClick={() => void toggleProduct(product)}>{product.is_active ? "Ocultar" : "Publicar"}</Button></div></li>)}</ul> : <p className="text-sm text-muted-foreground">Nenhum produto cadastrado.</p>}
+            <div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-semibold">Produtos</h2><span className="text-sm text-muted-foreground">{visibleProducts.length} de {products.length}</span></div>
+            <div className="mb-4 space-y-2"><label className="relative block"><Search size={16} className="absolute left-3 top-3 text-muted-foreground" /><Input className="pl-9" placeholder="Buscar produto" value={productQuery} onChange={(event) => setProductQuery(event.target.value)} /></label><select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={productVisibility} onChange={(event) => setProductVisibility(event.target.value as typeof productVisibility)}><option value="all">Todos os produtos</option><option value="published">Publicados</option><option value="draft">Rascunhos</option></select></div>
+            {visibleProducts.length ? <ul className="max-h-[620px] space-y-3 overflow-y-auto pr-1">{visibleProducts.map((product) => <li key={product.id} className="flex items-start justify-between gap-3 border-b pb-3"><div className="min-w-0"><p className="truncate font-medium">{product.name}</p><p className="text-xs text-muted-foreground">R$ {Number(product.price).toFixed(2)} · {product.is_active ? "Publicado" : "Rascunho"}{product.track_stock ? ` · estoque ${product.stock_quantity}` : ""}</p></div><div className="flex shrink-0 gap-1"><Button size="sm" variant="outline" onClick={() => editProduct(product)}>Editar</Button><Button size="sm" variant="ghost" onClick={() => void toggleProduct(product)}>{product.is_active ? "Ocultar" : "Publicar"}</Button></div></li>)}</ul> : <p className="text-sm text-muted-foreground">Nenhum produto encontrado.</p>}
           </section>
         </aside>
       </div>
