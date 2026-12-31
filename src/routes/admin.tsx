@@ -255,7 +255,6 @@ function AdminPage() {
     const { data } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession);
       setAuthReady(true);
-      setIsAdmin(false);
     });
     return () => {
       active = false;
