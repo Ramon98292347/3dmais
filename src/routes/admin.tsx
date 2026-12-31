@@ -976,7 +976,7 @@ function AdminPage() {
                     {(order.status === "received"
                       ? [["received", "Recebido"], ["processing", "Em produção"], ["cancelled", "Cancelado"]]
                       : order.status === "processing"
-                        ? [["processing", "Em produção"], ["ready", "Pronto"], ["cancelled", "Cancelado"]]
+                      ? [["processing", "Em produção"], ["ready", "Pronto"], ["shipped", "Enviado"], ["cancelled", "Cancelado"]]
                         : order.status === "ready"
                           ? [["ready", "Pronto"], ["shipped", "Enviado"], ["cancelled", "Cancelado"]]
                           : order.status === "shipped"

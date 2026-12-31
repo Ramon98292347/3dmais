@@ -156,7 +156,7 @@ begin
   elsif current_status in ('processing', 'ready') and p_status = 'cancelled' then
     movement_reason := 'order_cancelled';
     quantity_delta := 1;
-  elsif current_status = 'processing' and p_status = 'ready'
+  elsif current_status = 'processing' and p_status in ('ready', 'shipped')
      or current_status = 'ready' and p_status in ('shipped', 'completed')
      or current_status = 'shipped' and p_status = 'completed'
      or current_status = 'received' and p_status = 'cancelled' then
