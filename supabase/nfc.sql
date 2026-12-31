@@ -267,25 +267,25 @@ create or replace function public.nfc_add_media(
 )
 returns boolean language plpgsql volatile security definer set search_path = ''
 as $$
-declare pagina_id uuid;
+declare v_pagina_id uuid;
 begin
   if p_tipo not in ('foto', 'video') then raise exception 'Invalid media type'; end if;
   if p_tamanho_bytes is not null and p_tamanho_bytes > (case when p_tipo = 'video' then 262144000 else 10485760 end) then
     raise exception 'Media exceeds the allowed size';
   end if;
-  select p.id into pagina_id from public.nfc_paginas p
+  select p.id into v_pagina_id from public.nfc_paginas p
   where p.codigo_publico = upper(trim(p_codigo_publico))
     and p.status <> 'bloqueado'
     and p.codigo_edicao_hash = extensions.crypt(trim(p_codigo_edicao), p.codigo_edicao_hash);
-  if pagina_id is null then return false; end if;
-  if p_tipo = 'foto' and (select count(*) from public.nfc_midias where nfc_midias.pagina_id = pagina_id and nfc_midias.tipo = 'foto') >= 5 then
+  if v_pagina_id is null then return false; end if;
+  if p_tipo = 'foto' and (select count(*) from public.nfc_midias where nfc_midias.pagina_id = v_pagina_id and nfc_midias.tipo = 'foto') >= 5 then
     raise exception 'Maximum of 5 photos reached';
   end if;
-  if p_tipo = 'video' and exists (select 1 from public.nfc_midias where nfc_midias.pagina_id = pagina_id and nfc_midias.tipo = 'video') then
+  if p_tipo = 'video' and exists (select 1 from public.nfc_midias where nfc_midias.pagina_id = v_pagina_id and nfc_midias.tipo = 'video') then
     raise exception 'Only one video is allowed';
   end if;
   insert into public.nfc_midias (pagina_id, tipo, url_s3, tamanho_bytes, ordem)
-  values (pagina_id, p_tipo, left(trim(p_url_s3), 2000), p_tamanho_bytes, greatest(p_ordem, 0));
+  values (v_pagina_id, p_tipo, left(trim(p_url_s3), 2000), p_tamanho_bytes, greatest(p_ordem, 0));
   return true;
 end;
 $$;
@@ -293,21 +293,21 @@ $$;
 create or replace function public.nfc_delete_media(p_codigo_publico text, p_codigo_edicao text, p_media_id uuid)
 returns boolean language plpgsql volatile security definer set search_path = ''
 as $$
-declare pagina_id uuid; media_tipo text; media_url text;
+declare v_pagina_id uuid; media_tipo text; media_url text;
 begin
-  select p.id into pagina_id from public.nfc_paginas p
+  select p.id into v_pagina_id from public.nfc_paginas p
   where p.codigo_publico = upper(trim(p_codigo_publico)) and p.status <> 'bloqueado'
     and p.codigo_edicao_hash = extensions.crypt(trim(p_codigo_edicao), p.codigo_edicao_hash);
-  if pagina_id is null then return false; end if;
-  select tipo, url_s3 into media_tipo, media_url from public.nfc_midias where id = p_media_id and nfc_midias.pagina_id = pagina_id;
+  if v_pagina_id is null then return false; end if;
+  select tipo, url_s3 into media_tipo, media_url from public.nfc_midias where id = p_media_id and nfc_midias.pagina_id = v_pagina_id;
   if media_tipo is null then return false; end if;
-  delete from public.nfc_midias where id = p_media_id and nfc_midias.pagina_id = pagina_id;
-  if media_tipo = 'video' then update public.nfc_paginas set video_url = null, atualizado_em = now() where id = pagina_id;
+  delete from public.nfc_midias where id = p_media_id and nfc_midias.pagina_id = v_pagina_id;
+  if media_tipo = 'video' then update public.nfc_paginas set video_url = null, atualizado_em = now() where id = v_pagina_id;
   elsif media_tipo = 'foto' then
     update public.nfc_paginas
-    set foto_capa_url = case when foto_capa_url = media_url then (select url_s3 from public.nfc_midias where nfc_midias.pagina_id = pagina_id and tipo = 'foto' order by ordem, criado_em limit 1) else foto_capa_url end,
+    set foto_capa_url = case when foto_capa_url = media_url then (select url_s3 from public.nfc_midias where nfc_midias.pagina_id = v_pagina_id and tipo = 'foto' order by ordem, criado_em limit 1) else foto_capa_url end,
         atualizado_em = now()
-    where id = pagina_id;
+    where id = v_pagina_id;
   end if;
   return true;
 end;
@@ -316,14 +316,14 @@ $$;
 create or replace function public.nfc_change_edit_code(p_codigo_publico text, p_codigo_edicao text, p_novo_codigo text)
 returns boolean language plpgsql volatile security definer set search_path = ''
 as $$
-declare pagina_id uuid;
+declare v_pagina_id uuid;
 begin
   if length(trim(p_novo_codigo)) < 6 or length(trim(p_novo_codigo)) > 16 then raise exception 'Invalid new edit code'; end if;
-  select p.id into pagina_id from public.nfc_paginas p
+  select p.id into v_pagina_id from public.nfc_paginas p
   where p.codigo_publico = upper(trim(p_codigo_publico)) and p.status <> 'bloqueado'
     and p.codigo_edicao_hash = extensions.crypt(trim(p_codigo_edicao), p.codigo_edicao_hash);
-  if pagina_id is null then return false; end if;
-  update public.nfc_paginas set codigo_edicao_hash = extensions.crypt(trim(p_novo_codigo), extensions.gen_salt('bf')), atualizado_em = now() where id = pagina_id;
+  if v_pagina_id is null then return false; end if;
+  update public.nfc_paginas set codigo_edicao_hash = extensions.crypt(trim(p_novo_codigo), extensions.gen_salt('bf')), atualizado_em = now() where id = v_pagina_id;
   return true;
 end;
 $$;
@@ -344,18 +344,18 @@ create function public.nfc_update_page(
 returns boolean language plpgsql volatile security definer set search_path = ''
 as $$
 declare
-  pagina_id uuid;
+  v_pagina_id uuid;
 begin
   if p_status not in ('rascunho', 'ativo') then
     raise exception 'Invalid NFC status';
   end if;
-  select p.id into pagina_id from public.nfc_paginas p
+  select p.id into v_pagina_id from public.nfc_paginas p
   where p.codigo_publico = upper(trim(p_codigo_publico))
     and p.status <> 'bloqueado'
     and p.codigo_edicao_hash = extensions.crypt(trim(p_codigo_edicao), p.codigo_edicao_hash);
-  if pagina_id is null then return false; end if;
+  if v_pagina_id is null then return false; end if;
 
-  if p_midia_privada and nullif(trim(p_midia_senha), '') is null and not exists (select 1 from public.nfc_paginas where id = pagina_id and midia_senha_hash is not null) then
+  if p_midia_privada and nullif(trim(p_midia_senha), '') is null and not exists (select 1 from public.nfc_paginas where id = v_pagina_id and midia_senha_hash is not null) then
     raise exception 'A senha da mídia é obrigatória';
   end if;
 
@@ -373,7 +373,7 @@ begin
     status = p_status,
     atualizado_em = now(),
     ativado_em = case when p_status = 'ativo' and ativado_em is null then now() else ativado_em end
-  where id = pagina_id;
+    where id = v_pagina_id;
   return true;
 end;
 $$;
