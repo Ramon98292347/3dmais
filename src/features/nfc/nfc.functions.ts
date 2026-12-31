@@ -138,8 +138,9 @@ export const addNfcMedia = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const database = supabase as any;
     const { data: added, error } = await database.rpc("nfc_add_media", { p_codigo_publico: data.codigo, p_codigo_edicao: data.codigoEdicao, p_tipo: data.tipo, p_url_s3: data.url, p_tamanho_bytes: data.tamanho, p_ordem: data.ordem });
-    if (error) throw new Error("Não foi possível registrar a mídia.");
-    return Boolean(added);
+    if (error) throw new Error(`Não foi possível registrar a mídia: ${error.message}`);
+    if (!added) throw new Error("Não foi possível registrar a mídia: código inválido ou página bloqueada.");
+    return true;
   });
 
 export const deleteNfcMedia = createServerFn({ method: "POST" })
