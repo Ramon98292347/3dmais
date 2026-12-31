@@ -13,6 +13,7 @@ export type PublicOrderTracking = {
   state: string;
   items: { name?: string; quantity?: number; subtotal?: number }[];
   subtotal: number | string;
+  nfc_public_code?: string | null;
 };
 
 export const getPublicOrderTracking = createServerFn({ method: "POST" })

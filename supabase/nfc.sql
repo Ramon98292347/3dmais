@@ -40,6 +40,7 @@ create table if not exists public.nfc_acessos (
 );
 
 create index if not exists nfc_paginas_codigo_publico_idx on public.nfc_paginas(codigo_publico);
+create unique index if not exists nfc_paginas_pedido_id_idx on public.nfc_paginas(pedido_id) where pedido_id is not null;
 create index if not exists nfc_midias_pagina_idx on public.nfc_midias(pagina_id, ordem);
 create index if not exists nfc_acessos_pagina_idx on public.nfc_acessos(pagina_id, acessado_em desc);
 
@@ -70,9 +71,12 @@ begin
 end;
 $$;
 
+drop function if exists public.admin_create_nfc_page(text, text);
+
 create or replace function public.admin_create_nfc_page(
   p_produto_slug text default null,
-  p_nome_exibicao text default ''
+  p_nome_exibicao text default '',
+  p_pedido_id uuid default null
 )
 returns table (id uuid, codigo_publico text, codigo_edicao text, url_publica text)
 language plpgsql volatile security definer set search_path = ''
@@ -86,14 +90,18 @@ begin
     raise exception 'Administrator access required';
   end if;
 
+  if p_pedido_id is not null and exists (select 1 from public.nfc_paginas where pedido_id = p_pedido_id) then
+    raise exception 'This order already has an NFC page';
+  end if;
+
   loop
     novo_codigo := public.nfc_codigo(8);
     exit when not exists (select 1 from public.nfc_paginas where nfc_paginas.codigo_publico = novo_codigo);
   end loop;
   novo_edicao := public.nfc_codigo(12);
 
-  insert into public.nfc_paginas (codigo_publico, produto_slug, nome_exibicao, status, ativado_em, codigo_edicao_hash)
-  values (novo_codigo, nullif(trim(p_produto_slug), ''), coalesce(nullif(trim(p_nome_exibicao), ''), 'Minha surpresa'), 'ativo', now(), extensions.crypt(novo_edicao, extensions.gen_salt('bf')))
+  insert into public.nfc_paginas (codigo_publico, produto_slug, nome_exibicao, status, ativado_em, codigo_edicao_hash, pedido_id)
+  values (novo_codigo, nullif(trim(p_produto_slug), ''), coalesce(nullif(trim(p_nome_exibicao), ''), 'Minha surpresa'), 'ativo', now(), extensions.crypt(novo_edicao, extensions.gen_salt('bf')), p_pedido_id)
   returning nfc_paginas.id into nova_pagina;
 
   return query
@@ -101,6 +109,48 @@ begin
       '/p/' || nfc_paginas.codigo_publico
     from public.nfc_paginas where nfc_paginas.id = nova_pagina;
 end;
+$$;
+
+create or replace function public.admin_detach_nfc_page_from_order(p_order_id uuid)
+returns boolean language plpgsql volatile security definer set search_path = ''
+as $$
+begin
+  if not public.is_catalog_admin() then raise exception 'Administrator access required'; end if;
+  update public.nfc_paginas set pedido_id = null, atualizado_em = now() where pedido_id = p_order_id;
+  return found;
+end;
+$$;
+
+drop function if exists public.get_public_order_tracking(text);
+create or replace function public.get_public_order_tracking(p_tracking_code text)
+returns table (
+  tracking_code text,
+  created_at timestamptz,
+  status text,
+  customer_name text,
+  city text,
+  state text,
+  items jsonb,
+  subtotal numeric,
+  nfc_public_code text
+)
+language sql stable security definer set search_path = ''
+as $$
+  select o.tracking_code, o.created_at, o.status,
+    split_part(coalesce(o.customer ->> 'name', 'Cliente'), ' ', 1),
+    o.customer ->> 'city', o.customer ->> 'state', o.items, o.subtotal,
+    nfc.codigo_publico
+  from public.catalog_orders o
+  left join lateral (
+    select p.codigo_publico
+    from public.nfc_paginas p
+    where p.pedido_id = o.order_id
+      and p.status <> 'bloqueado'
+    order by p.criado_em desc
+    limit 1
+  ) nfc on true
+  where upper(o.tracking_code) = upper(trim(p_tracking_code))
+  limit 1;
 $$;
 
 create or replace function public.nfc_get_editor_page(p_codigo_publico text, p_codigo_edicao text)
@@ -296,9 +346,10 @@ begin
 end;
 $$;
 
-revoke all on function public.nfc_codigo(integer), public.admin_create_nfc_page(text, text), public.nfc_get_editor_page(text, text), public.nfc_update_page(text, text, text, text, text, text, text), public.nfc_reset_edit_code(uuid) from public;
-grant execute on function public.admin_create_nfc_page(text, text), public.nfc_reset_edit_code(uuid), public.admin_publish_nfc_page(uuid), public.admin_delete_nfc_page(uuid) to authenticated, service_role;
+revoke all on function public.nfc_codigo(integer), public.admin_create_nfc_page(text, text, uuid), public.admin_detach_nfc_page_from_order(uuid), public.nfc_get_editor_page(text, text), public.nfc_update_page(text, text, text, text, text, text, text), public.nfc_reset_edit_code(uuid) from public;
+grant execute on function public.admin_create_nfc_page(text, text, uuid), public.admin_detach_nfc_page_from_order(uuid), public.nfc_reset_edit_code(uuid), public.admin_publish_nfc_page(uuid), public.admin_delete_nfc_page(uuid) to authenticated, service_role;
 grant execute on function public.nfc_get_editor_page(text, text), public.nfc_get_editor_media(text, text), public.nfc_get_public_page(text), public.nfc_get_public_media(text), public.nfc_add_media(text, text, text, text, bigint, integer), public.nfc_update_page(text, text, text, text, text, text, text) to anon, authenticated, service_role;
 grant execute on function public.nfc_delete_media(text, text, uuid), public.nfc_change_edit_code(text, text, text) to anon, authenticated, service_role;
+grant execute on function public.get_public_order_tracking(text) to anon, authenticated, service_role;
 
 commit;

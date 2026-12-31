@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
-import { AlertTriangle, ArrowLeft, Box, Boxes, Clipboard, ClipboardList, ImagePlus, Link2, LogOut, Plus, Save, Search, ShieldCheck, ShoppingCart, Trash2, TrendingUp } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Box, Boxes, Clipboard, ClipboardList, ImagePlus, Link2, LogOut, Plus, Save, Search, ShieldCheck, ShoppingCart, Sparkles, Trash2, TrendingUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -51,6 +51,7 @@ type OrderRow = {
   created_at: string;
   status: "received" | "processing" | "ready" | "shipped" | "completed" | "cancelled";
   tracking_code?: string | null;
+  nfc_public_code?: string | null;
   payment_status?: "pending" | "approved" | "rejected";
   mercado_pago_payment_id?: string | null;
   payment_status_detail?: string | null;
@@ -287,12 +288,13 @@ function AdminPage() {
 
   async function loadDashboard() {
     setPageError("");
-    const [categoryResult, productResult, orderResult, inventoryResult, inventorySummaryResult] = await Promise.all([
+    const [categoryResult, productResult, orderResult, inventoryResult, inventorySummaryResult, nfcResult] = await Promise.all([
       database.from("categories").select("*").order("sort_order").order("name"),
       database.rpc("admin_list_products"),
       database.from("catalog_orders").select("*").order("created_at", { ascending: false }).limit(100),
       database.from("catalog_inventory_movements").select("*").order("created_at", { ascending: false }).limit(100),
       database.rpc("catalog_inventory_summary"),
+      database.from("nfc_paginas").select("pedido_id,codigo_publico").not("pedido_id", "is", null),
     ]);
     if (categoryResult.error || productResult.error) {
       setPageError(categoryResult.error?.message || productResult.error?.message || "Falha ao carregar o painel.");
@@ -304,7 +306,8 @@ function AdminPage() {
       setOrders([]);
       setOrdersError("Aplique supabase/orders.sql para ativar o histórico de pedidos.");
     } else {
-      setOrders(orderResult.data as unknown as OrderRow[]);
+      const nfcByOrder = new Map<string, string>((nfcResult.data ?? []).map((page: { pedido_id: string | null; codigo_publico: string }) => [page.pedido_id ?? "", page.codigo_publico]));
+      setOrders((orderResult.data as unknown as OrderRow[]).map((order) => ({ ...order, nfc_public_code: nfcByOrder.get(order.order_id) ?? null })));
       setOrdersError("");
     }
     if (inventoryResult.error || inventorySummaryResult.error) {
@@ -414,6 +417,28 @@ function AdminPage() {
 
   function orderTrackingUrl(order: OrderRow) {
     return order.tracking_code ? `${siteOrigin}/pedido/${order.tracking_code}` : "";
+  }
+
+  function orderNfcUrl(order: OrderRow) {
+    return order.nfc_public_code ? `${siteOrigin}/p/${order.nfc_public_code}` : "";
+  }
+
+  async function toggleOrderNfc(order: OrderRow) {
+    setBusy(true); setPageError(""); setNotice("");
+    const { error } = order.nfc_public_code
+      ? await database.rpc("admin_detach_nfc_page_from_order", { p_order_id: order.order_id })
+      : await database.rpc("admin_create_nfc_page", {
+        p_produto_slug: order.items[0]?.productId ?? null,
+        p_nome_exibicao: `NFC - ${order.customer.name}`,
+        p_pedido_id: order.order_id,
+      });
+    if (error) {
+      setPageError("Não foi possível atualizar o NFC deste pedido. Execute novamente o arquivo supabase/nfc.sql.");
+    } else {
+      setNotice(order.nfc_public_code ? "NFC removido do acompanhamento." : "NFC criado e vinculado ao pedido.");
+      await loadDashboard();
+    }
+    setBusy(false);
   }
 
   async function copyTrackingLink(order: OrderRow) {
@@ -924,8 +949,13 @@ function AdminPage() {
                   <div className="mt-2 flex flex-wrap gap-2">
                     <Button size="sm" variant="outline" asChild><a href={customerWhatsAppUrl(order.customer.whatsapp, order.customer.name, order.order_id, orderTrackingUrl(order))} target="_blank" rel="noreferrer">Chamar no WhatsApp</a></Button>
                     <Button size="sm" variant="outline" onClick={() => void copyTrackingLink(order)}><Link2 size={15} /> Copiar acompanhamento</Button>
+                    <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md border border-input px-3 text-sm font-medium">
+                      <input type="checkbox" checked={Boolean(order.nfc_public_code)} onChange={() => void toggleOrderNfc(order)} disabled={busy} />
+                      Pedido com NFC
+                    </label>
                   </div>
                   {orderTrackingUrl(order) && <a className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary" href={orderTrackingUrl(order)} target="_blank" rel="noreferrer"><Clipboard size={13} /> Abrir link do cliente</a>}
+                  {orderNfcUrl(order) && <a className="mt-2 ml-3 inline-flex items-center gap-1 text-xs font-semibold text-amber-700" href={orderNfcUrl(order)} target="_blank" rel="noreferrer"><Sparkles size={13} /> Abrir página NFC</a>}
                 </div>
                 <div className="space-y-2 text-sm">
                   <h4 className="font-semibold">Itens do pedido</h4>
