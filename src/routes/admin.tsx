@@ -371,17 +371,18 @@ function AdminPage() {
 
   async function updateOrderStatus(orderId: string, status: OrderRow["status"]) {
     setPageError("");
+    setOrders((current) => current.map((order) => order.order_id === orderId ? { ...order, status } : order));
     const { error } = await database.rpc("set_catalog_order_status", {
       p_order_id: orderId,
       p_status: status,
     });
     if (error) {
+      await loadDashboard();
       setPageError(error.message.includes("Not enough stock")
         ? error.message
         : "Não foi possível atualizar o pedido. Confira supabase/orders.sql e supabase/inventory.sql.");
       return;
     }
-    setOrders((current) => current.map((order) => order.order_id === orderId ? { ...order, status } : order));
     await loadDashboard();
   }
 
