@@ -51,6 +51,7 @@ type OrderRow = {
   created_at: string;
   status: "received" | "processing" | "ready" | "shipped" | "completed" | "cancelled";
   tracking_code?: string | null;
+  shipping_tracking_code?: string | null;
   nfc_public_code?: string | null;
   payment_status?: "pending" | "approved" | "rejected";
   mercado_pago_payment_id?: string | null;
@@ -235,6 +236,7 @@ function AdminPage() {
   const [orderQuery, setOrderQuery] = useState("");
   const [orderPayment, setOrderPayment] = useState<"all" | "approved" | "pending" | "rejected">("all");
   const [orderStatusFilter, setOrderStatusFilter] = useState<"all" | OrderRow["status"]>("all");
+  const [shippingTrackingDrafts, setShippingTrackingDrafts] = useState<Record<string, string>>({});
   const siteOrigin = typeof window === "undefined" ? "" : window.location.origin;
   const [manualOrder, setManualOrder] = useState({ name: "", whatsapp: "", city: "", state: "ES", item: "", quantity: "1", price: "" });
 
@@ -450,6 +452,18 @@ function AdminPage() {
     if (!url) { setPageError("Este pedido ainda não tem link. Execute novamente supabase/orders.sql para gerar links para pedidos antigos."); return; }
     await navigator.clipboard.writeText(url);
     setNotice("Link de acompanhamento copiado.");
+  }
+
+  async function saveShippingTracking(order: OrderRow) {
+    const code = (shippingTrackingDrafts[order.order_id] ?? order.shipping_tracking_code ?? "").trim();
+    setBusy(true); setPageError(""); setNotice("");
+    const { error } = await database.rpc("set_catalog_order_shipping_tracking", {
+      p_order_id: order.order_id,
+      p_tracking_code: code,
+    });
+    if (error) setPageError(`Não foi possível salvar o rastreio: ${error.message}. Execute supabase/shipping-tracking.sql.`);
+    else { setNotice("Código de rastreio salvo."); await loadDashboard(); }
+    setBusy(false);
   }
 
   function exportOrdersCsv() {
@@ -989,6 +1003,7 @@ function AdminPage() {
                   </div>
                   {orderTrackingUrl(order) && <a className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary" href={orderTrackingUrl(order)} target="_blank" rel="noreferrer"><Clipboard size={13} /> Abrir link do cliente</a>}
                   {orderNfcUrl(order) && <a className="mt-2 ml-3 inline-flex items-center gap-1 text-xs font-semibold text-amber-700" href={orderNfcUrl(order)} target="_blank" rel="noreferrer"><Sparkles size={13} /> Abrir página NFC</a>}
+                  {order.status === "shipped" && <div className="mt-3 flex flex-wrap items-end gap-2"><label className="grid gap-1 text-xs font-semibold"><span>Número de rastreio</span><Input className="h-9 w-64" placeholder="Ex.: Jadlog, Correios..." value={shippingTrackingDrafts[order.order_id] ?? order.shipping_tracking_code ?? ""} onChange={(event) => setShippingTrackingDrafts((current) => ({ ...current, [order.order_id]: event.target.value }))} /></label><Button size="sm" variant="outline" onClick={() => void saveShippingTracking(order)} disabled={busy}>Salvar rastreio</Button></div>}
                 </div>
                 <div className="space-y-2 text-sm">
                   <h4 className="font-semibold">Itens do pedido</h4>

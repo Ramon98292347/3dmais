@@ -8,6 +8,7 @@ export type PublicOrderTracking = {
   tracking_code: string;
   created_at: string;
   status: "received" | "processing" | "ready" | "shipped" | "completed" | "cancelled";
+  shipping_tracking_code?: string | null;
   customer_name: string;
   city: string;
   state: string;

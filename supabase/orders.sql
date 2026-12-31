@@ -20,6 +20,8 @@ alter table public.catalog_orders
   add column if not exists status text not null default 'received';
 alter table public.catalog_orders
   add column if not exists tracking_code text;
+alter table public.catalog_orders
+  add column if not exists shipping_tracking_code text;
 
 update public.catalog_orders
 set tracking_code = upper(replace(substr(order_id::text, 1, 10), '-', ''))
@@ -150,11 +152,13 @@ begin
 end;
 $$;
 
-create or replace function public.get_public_order_tracking(p_tracking_code text)
+drop function if exists public.get_public_order_tracking(text);
+create function public.get_public_order_tracking(p_tracking_code text)
 returns table (
   tracking_code text,
   created_at timestamptz,
   status text,
+  shipping_tracking_code text,
   customer_name text,
   city text,
   state text,
@@ -163,7 +167,7 @@ returns table (
 )
 language sql stable security definer set search_path = ''
 as $$
-  select o.tracking_code, o.created_at, o.status,
+  select o.tracking_code, o.created_at, o.status, o.shipping_tracking_code,
     split_part(coalesce(o.customer ->> 'name', 'Cliente'), ' ', 1),
     o.customer ->> 'city', o.customer ->> 'state', o.items, o.subtotal
   from public.catalog_orders o
