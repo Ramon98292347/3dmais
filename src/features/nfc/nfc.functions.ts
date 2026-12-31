@@ -15,7 +15,7 @@ export type NfcPage = {
   foto_capa_url: string | null;
   video_url: string | null;
   status: "rascunho" | "ativo" | "bloqueado";
-  medias: { tipo: "foto" | "video"; url_s3: string; ordem: number }[];
+  medias: { id?: string; tipo: "foto" | "video"; url_s3: string; ordem: number; tamanho_bytes?: number | null }[];
 };
 
 const safePage = (page: unknown): NfcPage | null => {
@@ -31,7 +31,7 @@ const safePage = (page: unknown): NfcPage | null => {
     foto_capa_url: typeof value.foto_capa_url === "string" ? value.foto_capa_url : null,
     video_url: typeof value.video_url === "string" ? value.video_url : null,
     status: value.status === "ativo" || value.status === "bloqueado" ? value.status : "rascunho",
-    medias: Array.isArray(value.medias) ? value.medias.filter((media): media is { tipo: "foto" | "video"; url_s3: string; ordem: number } => Boolean(media && typeof media === "object" && (((media as Record<string, unknown>).tipo === "foto") || ((media as Record<string, unknown>).tipo === "video")) && typeof (media as Record<string, unknown>).url_s3 === "string")).sort((a, b) => a.ordem - b.ordem) : [],
+    medias: Array.isArray(value.medias) ? value.medias.filter((media): media is { id?: string; tipo: "foto" | "video"; url_s3: string; ordem: number; tamanho_bytes?: number | null } => Boolean(media && typeof media === "object" && (((media as Record<string, unknown>).tipo === "foto") || ((media as Record<string, unknown>).tipo === "video")) && typeof (media as Record<string, unknown>).url_s3 === "string")).map((media) => ({ id: typeof (media as Record<string, unknown>).id === "string" ? (media as Record<string, unknown>).id as string : undefined, tipo: media.tipo, url_s3: media.url_s3, ordem: typeof media.ordem === "number" ? media.ordem : 0, tamanho_bytes: typeof (media as Record<string, unknown>).tamanho_bytes === "number" ? (media as Record<string, unknown>).tamanho_bytes as number : null })).sort((a, b) => a.ordem - b.ordem) : [],
   };
 };
 
@@ -92,8 +92,8 @@ export const createNfcMediaUpload = createServerFn({ method: "POST" })
     size: z.number().int().positive(),
   }).parse(input))
   .handler(async ({ data }) => {
-    const maxSize = data.contentType.startsWith("video/") ? 50 * 1024 * 1024 : 10 * 1024 * 1024;
-    if (data.size > maxSize) throw new Error(data.contentType.startsWith("video/") ? "O vídeo deve ter no máximo 50 MB." : "A imagem deve ter no máximo 10 MB.");
+    const maxSize = data.contentType.startsWith("video/") ? 250 * 1024 * 1024 : 10 * 1024 * 1024;
+    if (data.size > maxSize) throw new Error(data.contentType.startsWith("video/") ? "O vídeo deve ter no máximo 250 MB." : "A imagem deve ter no máximo 10 MB.");
     const database = supabase as any;
     const { data: rows, error: validationError } = await database.rpc("nfc_get_editor_page", { p_codigo_publico: data.codigo, p_codigo_edicao: data.codigoEdicao });
     if (validationError || !safePage(Array.isArray(rows) ? rows[0] : rows)) throw new Error("Código de edição inválido.");
@@ -121,4 +121,22 @@ export const addNfcMedia = createServerFn({ method: "POST" })
     const { data: added, error } = await database.rpc("nfc_add_media", { p_codigo_publico: data.codigo, p_codigo_edicao: data.codigoEdicao, p_tipo: data.tipo, p_url_s3: data.url, p_tamanho_bytes: data.tamanho, p_ordem: data.ordem });
     if (error) throw new Error("Não foi possível registrar a mídia.");
     return Boolean(added);
+  });
+
+export const deleteNfcMedia = createServerFn({ method: "POST" })
+  .validator((input: unknown) => editorInput.extend({ mediaId: z.string().uuid() }).parse(input))
+  .handler(async ({ data }) => {
+    const database = supabase as any;
+    const { data: deleted, error } = await database.rpc("nfc_delete_media", { p_codigo_publico: data.codigo, p_codigo_edicao: data.codigoEdicao, p_media_id: data.mediaId });
+    if (error) throw new Error("Não foi possível excluir a mídia.");
+    return Boolean(deleted);
+  });
+
+export const changeNfcEditCode = createServerFn({ method: "POST" })
+  .validator((input: unknown) => editorInput.extend({ novoCodigoEdicao: z.string().trim().min(6).max(16) }).parse(input))
+  .handler(async ({ data }) => {
+    const database = supabase as any;
+    const { data: changed, error } = await database.rpc("nfc_change_edit_code", { p_codigo_publico: data.codigo, p_codigo_edicao: data.codigoEdicao, p_novo_codigo: data.novoCodigoEdicao });
+    if (error) throw new Error("Não foi possível alterar o código de privacidade.");
+    return Boolean(changed);
   });

@@ -1,51 +1,72 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { CheckCircle2, Eye, Image, KeyRound, Save, Sparkles } from "lucide-react";
+import { CheckCircle2, Eye, Image, KeyRound, LockKeyhole, Save, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { addNfcMedia, createNfcMediaUpload, updateNfcPage, validateNfcEditor, type NfcPage } from "@/features/nfc/nfc.functions";
+import { addNfcMedia, changeNfcEditCode, createNfcMediaUpload, deleteNfcMedia, updateNfcPage, validateNfcEditor, type NfcPage } from "@/features/nfc/nfc.functions";
 
 export const Route = createFileRoute("/p/$codigo/editar")({
   head: () => ({ meta: [{ title: "Editar surpresa | RF Tecnologia" }, { name: "robots", content: "noindex,nofollow" }] }),
   component: EditNfcPage,
 });
 
+const imageTypes = ["image/jpeg", "image/png", "image/webp"] as const;
+const videoTypes = ["video/mp4", "video/webm", "video/quicktime"] as const;
+
 function EditNfcPage() {
   const { codigo } = Route.useParams();
   const [codigoEdicao, setCodigoEdicao] = useState("");
   const [page, setPage] = useState<NfcPage | null>(null);
+  const [name, setName] = useState("");
+  const [message, setMessage] = useState("");
+  const [published, setPublished] = useState(true);
+  const [newCode, setNewCode] = useState("");
+  const [showPrivacy, setShowPrivacy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState("");
 
-  async function unlock(event: React.FormEvent) {
-    event.preventDefault(); setBusy(true); setError("");
-    try { const result = await validateNfcEditor({ data: { codigo, codigoEdicao } }); if (!result) setError("Código de edição inválido."); else setPage(result); }
-    catch { setError("Não foi possível validar o código."); } finally { setBusy(false); }
+  async function loadPage() {
+    const result = await validateNfcEditor({ data: { codigo, codigoEdicao } });
+    if (!result) throw new Error("Código de edição inválido ou página bloqueada.");
+    setPage(result); setName(result.nome_exibicao); setMessage(result.mensagem); setPublished(result.status === "ativo");
   }
-
+  async function unlock(event: React.FormEvent) { event.preventDefault(); setBusy(true); setError(""); try { await loadPage(); } catch (cause) { setError(cause instanceof Error ? cause.message : "Não foi possível validar o código."); } finally { setBusy(false); } }
+  async function upload(file: File) {
+    const contentType = file.type as typeof imageTypes[number] | typeof videoTypes[number];
+    const signed = await createNfcMediaUpload({ data: { codigo, codigoEdicao, fileName: file.name, contentType, size: file.size } });
+    const response = await fetch(signed.uploadUrl, { method: "PUT", headers: { "Content-Type": file.type }, body: file });
+    if (!response.ok) throw new Error("Falha ao enviar a mídia para o armazenamento.");
+    return signed.publicUrl;
+  }
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (!page) return; setBusy(true); setError(""); setFeedback("");
     const form = new FormData(event.currentTarget);
+    const photoFiles = form.getAll("fotoArquivos").filter((entry): entry is File => entry instanceof File && entry.size > 0);
+    const videoEntry = form.get("videoArquivo"); const videoFile = videoEntry instanceof File && videoEntry.size > 0 ? videoEntry : null;
+    const currentPhotos = page.medias.filter((media) => media.tipo === "foto").length;
+    const currentVideos = page.medias.filter((media) => media.tipo === "video").length;
+    if (currentPhotos + photoFiles.length > 5) { setError(`Você já tem ${currentPhotos} foto(s). O limite é de 5.`); setBusy(false); return; }
+    if (currentVideos + (videoFile ? 1 : 0) > 1) { setError("A página pode ter somente 1 vídeo. Exclua o vídeo atual antes de enviar outro."); setBusy(false); return; }
     try {
-      const upload = async (entry: FormDataEntryValue | null) => {
-        if (!(entry instanceof File) || entry.size === 0) return null;
-        const signed = await createNfcMediaUpload({ data: { codigo, codigoEdicao, fileName: entry.name, contentType: entry.type as "image/jpeg" | "image/png" | "image/webp" | "video/mp4" | "video/webm" | "video/quicktime", size: entry.size } });
-        const response = await fetch(signed.uploadUrl, { method: "PUT", headers: { "Content-Type": entry.type }, body: entry });
-        if (!response.ok) throw new Error("Falha ao enviar mídia para o S3.");
-        return signed.publicUrl;
-      };
-      const fotoFiles = form.getAll("fotoArquivos").filter((entry): entry is File => entry instanceof File && entry.size > 0);
-      const videoFile = form.get("videoArquivo");
-      const fotoUrls = await Promise.all(fotoFiles.map(async (file, index) => { const url = await upload(file); if (url) await addNfcMedia({ data: { codigo, codigoEdicao, tipo: "foto", url, tamanho: file.size, ordem: index } }); return url; }));
-      const videoUrl = await upload(videoFile);
-      if (videoUrl && videoFile instanceof File) await addNfcMedia({ data: { codigo, codigoEdicao, tipo: "video", url: videoUrl, tamanho: videoFile.size, ordem: 0 } });
-      const fotoUrl = fotoUrls.find(Boolean) ?? null;
-      const saved = await updateNfcPage({ data: { codigo, codigoEdicao, nome: String(form.get("nome") ?? ""), mensagem: String(form.get("mensagem") ?? ""), fotoCapaUrl: fotoUrl ?? page.foto_capa_url ?? "", videoUrl: videoUrl ?? page.video_url ?? "", status: form.get("publicar") === "on" ? "ativo" : "rascunho" } });
-      if (!saved) setError("O código expirou ou a página foi bloqueada."); else setFeedback("Página salva com sucesso.");
-    } catch { setError("Não foi possível salvar agora."); } finally { setBusy(false); }
+      const photoUrls: string[] = [];
+      for (const [index, file] of photoFiles.entries()) { const url = await upload(file); photoUrls.push(url); if (!await addNfcMedia({ data: { codigo, codigoEdicao, tipo: "foto", url, tamanho: file.size, ordem: currentPhotos + index } })) throw new Error("Não foi possível registrar uma das fotos."); }
+      let videoUrl = page.video_url ?? "";
+      if (videoFile) { videoUrl = await upload(videoFile); if (!await addNfcMedia({ data: { codigo, codigoEdicao, tipo: "video", url: videoUrl, tamanho: videoFile.size, ordem: 0 } })) throw new Error("Não foi possível registrar o vídeo."); }
+      if (!await updateNfcPage({ data: { codigo, codigoEdicao, nome: name, mensagem: message, fotoCapaUrl: photoUrls[0] ?? page.foto_capa_url ?? "", videoUrl, status: published ? "ativo" : "rascunho" } })) throw new Error("O código expirou ou a página foi bloqueada.");
+      await loadPage(); setFeedback("Página salva com sucesso."); event.currentTarget.reset();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Não foi possível salvar agora."); } finally { setBusy(false); }
+  }
+  async function removeMedia(media: NfcPage["medias"][number]) {
+    if (!media.id || !window.confirm("Excluir este arquivo da página?")) return;
+    setBusy(true); setError(""); setFeedback("");
+    try { if (!await deleteNfcMedia({ data: { codigo, codigoEdicao, mediaId: media.id } })) throw new Error("Não foi possível excluir o arquivo."); await loadPage(); setFeedback("Arquivo excluído."); } catch (cause) { setError(cause instanceof Error ? cause.message : "Não foi possível excluir o arquivo."); } finally { setBusy(false); }
+  }
+  async function saveNewCode(event: React.FormEvent) {
+    event.preventDefault(); if (!newCode.trim()) return; setBusy(true); setError("");
+    try { if (!await changeNfcEditCode({ data: { codigo, codigoEdicao, novoCodigoEdicao: newCode.trim().toUpperCase() } })) throw new Error("Código atual inválido."); setCodigoEdicao(newCode.trim().toUpperCase()); setNewCode(""); setShowPrivacy(false); setFeedback("Código de privacidade alterado. Guarde o novo código."); } catch (cause) { setError(cause instanceof Error ? cause.message : "Não foi possível alterar o código."); } finally { setBusy(false); }
   }
 
-  return <main className="nfc-editor-page"><div className="nfc-editor-shell"><Link className="nfc-editor-brand" to="/catalogo"><Sparkles size={17} /> RF Tecnologia</Link><div className="nfc-editor-card"><div className="nfc-editor-heading"><span className="nfc-icon-bubble"><KeyRound size={20} /></span><div><p className="nfc-eyebrow">Página personalizada</p><h1>Edite sua surpresa</h1><p>Atualize a mensagem que será exibida quando alguém encostar o celular na peça.</p></div></div>{!page ? <form onSubmit={unlock} className="nfc-form"><label>Código de edição<Input autoFocus required value={codigoEdicao} onChange={(event) => setCodigoEdicao(event.target.value.toUpperCase())} placeholder="Digite o código recebido" /></label><p className="nfc-help">Use o código de edição de 12 caracteres. Ele é diferente do código público da URL.</p><Button type="submit" disabled={busy}>{busy ? "Validando…" : "Continuar"}</Button></form> : <form onSubmit={save} className="nfc-form"><label>Nome da surpresa<Input name="nome" required defaultValue={page.nome_exibicao} /></label><label>Mensagem<Textarea name="mensagem" rows={6} defaultValue={page.mensagem} placeholder="Escreva uma mensagem especial…" /></label>{page.medias.length > 0 && <div className="nfc-existing-media"><strong>Arquivos já salvos ({page.medias.length})</strong><div>{page.medias.map((media) => media.tipo === "foto" ? <img key={`${media.url_s3}-${media.ordem}`} src={media.url_s3} alt="Arquivo já salvo" /> : <video key={`${media.url_s3}-${media.ordem}`} src={media.url_s3} controls />)}</div></div>}<label>Fotos da surpresa <span className="font-normal text-muted-foreground">(selecione várias, até 10 MB cada)</span><Input name="fotoArquivos" type="file" accept="image/jpeg,image/png,image/webp" multiple /></label><label>Vídeo curto <span className="font-normal text-muted-foreground">(MP4, WebM ou MOV até 50 MB)</span><Input name="videoArquivo" type="file" accept="video/mp4,video/webm,video/quicktime" /></label><label className="nfc-publish-toggle"><input name="publicar" type="checkbox" defaultChecked={page.status === "ativo"} /> Publicar página</label><div className="nfc-form-actions"><Button type="submit" disabled={busy}><Save size={16} /> {busy ? "Enviando e salvando…" : "Salvar página"}</Button><Link className="nfc-preview-link" to="/p/$codigo" params={{ codigo }}><Eye size={16} /> Ver página</Link></div><p className="nfc-help"><Image size={14} /> Fotos e vídeos vão para o S3. A página pública troca as fotos automaticamente a cada 10 segundos.</p></form>}{error && <p className="nfc-error">{error}</p>}{feedback && <p className="nfc-success"><CheckCircle2 size={15} /> {feedback}</p>}</div></div></main>;
+  return <main className="nfc-editor-page"><div className="nfc-editor-shell"><Link className="nfc-editor-brand" to="/catalogo"><Sparkles size={17} /> RF Tecnologia</Link><div className="nfc-editor-card"><div className="nfc-editor-heading"><span className="nfc-icon-bubble"><KeyRound size={20} /></span><div><p className="nfc-eyebrow">Página personalizada</p><h1>Edite sua surpresa</h1><p>Salve texto, fotos e vídeo nesta mesma página.</p></div></div>{!page ? <form onSubmit={unlock} className="nfc-form"><label>Código de edição<Input autoFocus required value={codigoEdicao} onChange={(event) => setCodigoEdicao(event.target.value.toUpperCase())} placeholder="Digite o código recebido" /></label><p className="nfc-help"><LockKeyhole size={14} /> O código é a senha de privacidade da página.</p><Button type="submit" disabled={busy}>{busy ? "Validando…" : "Abrir edição"}</Button></form> : <><form onSubmit={save} className="nfc-form"><label>Nome da surpresa<Input required value={name} onChange={(event) => setName(event.target.value)} /></label><label>Mensagem<Textarea rows={6} value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Escreva uma mensagem especial…" /></label><div className="nfc-media-panel"><div className="nfc-media-heading"><div><strong>Arquivos da página</strong><p className="nfc-help">Até 5 fotos e 1 vídeo de até 250 MB.</p></div><span>{page.medias.filter((media) => media.tipo === "foto").length}/5 fotos · {page.medias.filter((media) => media.tipo === "video").length}/1 vídeo</span></div>{page.medias.length > 0 && <div className="nfc-existing-media">{page.medias.map((media) => <div className="nfc-media-item" key={media.id ?? `${media.url_s3}-${media.ordem}`}>{media.tipo === "foto" ? <img src={media.url_s3} alt="Arquivo da surpresa" /> : <video src={media.url_s3} controls />}{media.id && <button type="button" onClick={() => void removeMedia(media)} disabled={busy} aria-label="Excluir arquivo" title="Excluir arquivo"><Trash2 size={15} /></button>}</div>)}</div>}<label>Adicionar fotos <span className="font-normal text-muted-foreground">(JPG, PNG ou WebP, até 10 MB cada)</span><Input name="fotoArquivos" type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={page.medias.filter((media) => media.tipo === "foto").length >= 5} /></label><label>Adicionar vídeo <span className="font-normal text-muted-foreground">(MP4, WebM ou MOV, até 250 MB)</span><Input name="videoArquivo" type="file" accept="video/mp4,video/webm,video/quicktime" disabled={page.medias.some((media) => media.tipo === "video")} /></label></div><label className="nfc-publish-toggle"><input checked={published} onChange={(event) => setPublished(event.target.checked)} type="checkbox" /> Publicar página</label><div className="nfc-form-actions"><Button type="submit" disabled={busy}><Save size={16} /> {busy ? "Enviando e salvando…" : "Salvar dados"}</Button><Link className="nfc-preview-link" to="/p/$codigo" params={{ codigo }}><Eye size={16} /> Ver página</Link></div><p className="nfc-help"><Image size={14} /> As mídias ficam armazenadas no R2.</p></form><section className="nfc-privacy-panel"><div><strong>Privacidade</strong><p className="nfc-help">Troque o código usado para abrir esta edição.</p></div><Button type="button" variant="outline" onClick={() => setShowPrivacy((value) => !value)}><KeyRound size={15} /> {showPrivacy ? "Fechar" : "Alterar código"}</Button>{showPrivacy && <form onSubmit={saveNewCode} className="nfc-privacy-form"><Input required minLength={6} maxLength={16} value={newCode} onChange={(event) => setNewCode(event.target.value)} placeholder="Novo código de 6 a 16 caracteres" /><Button type="submit" disabled={busy}>Salvar código</Button></form>}</section></>}{error && <p className="nfc-error">{error}</p>}{feedback && <p className="nfc-success"><CheckCircle2 size={15} /> {feedback}</p>}</div></div></main>;
 }

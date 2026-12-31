@@ -116,10 +116,10 @@ as $$
 $$;
 
 create or replace function public.nfc_get_editor_media(p_codigo_publico text, p_codigo_edicao text)
-returns table (tipo text, url_s3 text, ordem integer)
+returns table (id uuid, tipo text, url_s3 text, ordem integer, tamanho_bytes bigint)
 language sql stable security definer set search_path = ''
 as $$
-  select m.tipo, m.url_s3, m.ordem
+  select m.id, m.tipo, m.url_s3, m.ordem, m.tamanho_bytes
   from public.nfc_midias m
   join public.nfc_paginas p on p.id = m.pagina_id
   where p.codigo_publico = upper(trim(p_codigo_publico))
@@ -145,10 +145,10 @@ end;
 $$;
 
 create or replace function public.nfc_get_public_media(p_codigo_publico text)
-returns table (tipo text, url_s3 text, ordem integer)
+returns table (id uuid, tipo text, url_s3 text, ordem integer, tamanho_bytes bigint)
 language sql stable security definer set search_path = ''
 as $$
-  select m.tipo, m.url_s3, m.ordem
+  select m.id, m.tipo, m.url_s3, m.ordem, m.tamanho_bytes
   from public.nfc_midias m
   join public.nfc_paginas p on p.id = m.pagina_id
   where p.codigo_publico = upper(trim(p_codigo_publico)) and p.status = 'ativo'
@@ -168,13 +168,60 @@ as $$
 declare pagina_id uuid;
 begin
   if p_tipo not in ('foto', 'video') then raise exception 'Invalid media type'; end if;
+  if p_tamanho_bytes is not null and p_tamanho_bytes > case when p_tipo = 'video' then 262144000 else 10485760 end then
+    raise exception 'Media exceeds the allowed size';
+  end if;
   select p.id into pagina_id from public.nfc_paginas p
   where p.codigo_publico = upper(trim(p_codigo_publico))
     and p.status <> 'bloqueado'
     and p.codigo_edicao_hash = extensions.crypt(trim(p_codigo_edicao), p.codigo_edicao_hash);
   if pagina_id is null then return false; end if;
+  if p_tipo = 'foto' and (select count(*) from public.nfc_midias where nfc_midias.pagina_id = pagina_id and nfc_midias.tipo = 'foto') >= 5 then
+    raise exception 'Maximum of 5 photos reached';
+  end if;
+  if p_tipo = 'video' and exists (select 1 from public.nfc_midias where nfc_midias.pagina_id = pagina_id and nfc_midias.tipo = 'video') then
+    raise exception 'Only one video is allowed';
+  end if;
   insert into public.nfc_midias (pagina_id, tipo, url_s3, tamanho_bytes, ordem)
   values (pagina_id, p_tipo, left(trim(p_url_s3), 2000), p_tamanho_bytes, greatest(p_ordem, 0));
+  return true;
+end;
+$$;
+
+create or replace function public.nfc_delete_media(p_codigo_publico text, p_codigo_edicao text, p_media_id uuid)
+returns boolean language plpgsql volatile security definer set search_path = ''
+as $$
+declare pagina_id uuid; media_tipo text; media_url text;
+begin
+  select p.id into pagina_id from public.nfc_paginas p
+  where p.codigo_publico = upper(trim(p_codigo_publico)) and p.status <> 'bloqueado'
+    and p.codigo_edicao_hash = extensions.crypt(trim(p_codigo_edicao), p.codigo_edicao_hash);
+  if pagina_id is null then return false; end if;
+  select tipo, url_s3 into media_tipo, media_url from public.nfc_midias where id = p_media_id and nfc_midias.pagina_id = pagina_id;
+  if media_tipo is null then return false; end if;
+  delete from public.nfc_midias where id = p_media_id and nfc_midias.pagina_id = pagina_id;
+  if media_tipo = 'video' then update public.nfc_paginas set video_url = null, atualizado_em = now() where id = pagina_id;
+  elsif media_tipo = 'foto' then
+    update public.nfc_paginas
+    set foto_capa_url = case when foto_capa_url = media_url then (select url_s3 from public.nfc_midias where nfc_midias.pagina_id = pagina_id and tipo = 'foto' order by ordem, criado_em limit 1) else foto_capa_url end,
+        atualizado_em = now()
+    where id = pagina_id;
+  end if;
+  return true;
+end;
+$$;
+
+create or replace function public.nfc_change_edit_code(p_codigo_publico text, p_codigo_edicao text, p_novo_codigo text)
+returns boolean language plpgsql volatile security definer set search_path = ''
+as $$
+declare pagina_id uuid;
+begin
+  if length(trim(p_novo_codigo)) < 6 or length(trim(p_novo_codigo)) > 16 then raise exception 'Invalid new edit code'; end if;
+  select p.id into pagina_id from public.nfc_paginas p
+  where p.codigo_publico = upper(trim(p_codigo_publico)) and p.status <> 'bloqueado'
+    and p.codigo_edicao_hash = extensions.crypt(trim(p_codigo_edicao), p.codigo_edicao_hash);
+  if pagina_id is null then return false; end if;
+  update public.nfc_paginas set codigo_edicao_hash = extensions.crypt(trim(p_novo_codigo), extensions.gen_salt('bf')), atualizado_em = now() where id = pagina_id;
   return true;
 end;
 $$;
@@ -252,5 +299,6 @@ $$;
 revoke all on function public.nfc_codigo(integer), public.admin_create_nfc_page(text, text), public.nfc_get_editor_page(text, text), public.nfc_update_page(text, text, text, text, text, text, text), public.nfc_reset_edit_code(uuid) from public;
 grant execute on function public.admin_create_nfc_page(text, text), public.nfc_reset_edit_code(uuid), public.admin_publish_nfc_page(uuid), public.admin_delete_nfc_page(uuid) to authenticated, service_role;
 grant execute on function public.nfc_get_editor_page(text, text), public.nfc_get_editor_media(text, text), public.nfc_get_public_page(text), public.nfc_get_public_media(text), public.nfc_add_media(text, text, text, text, bigint, integer), public.nfc_update_page(text, text, text, text, text, text, text) to anon, authenticated, service_role;
+grant execute on function public.nfc_delete_media(text, text, uuid), public.nfc_change_edit_code(text, text, text) to anon, authenticated, service_role;
 
 commit;
