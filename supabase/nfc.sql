@@ -287,9 +287,6 @@ begin
   where p.codigo_publico = upper(trim(p_codigo_publico)) and p.status <> 'bloqueado'
     and p.codigo_edicao_hash = extensions.crypt(trim(p_codigo_edicao), p.codigo_edicao_hash);
   if pagina_id is null then return false; end if;
-  if exists (select 1 from public.nfc_paginas where id = pagina_id and pedido_id is not null) then
-    raise exception 'The NFC password is the order number and cannot be changed';
-  end if;
   update public.nfc_paginas set codigo_edicao_hash = extensions.crypt(trim(p_novo_codigo), extensions.gen_salt('bf')), atualizado_em = now() where id = pagina_id;
   return true;
 end;
