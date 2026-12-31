@@ -410,7 +410,7 @@ function AdminPage() {
     if (!window.confirm(`Excluir definitivamente o pedido ${order.order_id.slice(0, 8).toUpperCase()}? Esta ação não pode ser desfeita.`)) return;
     setBusy(true); setPageError(""); setNotice("");
     const { error } = await database.rpc("admin_delete_catalog_order", { p_order_id: order.order_id });
-    if (error) setPageError("Não foi possível excluir o pedido. Confira se supabase/inventory.sql foi aplicado.");
+    if (error) setPageError(`Não foi possível excluir o pedido: ${error.message}`);
     else { setNotice("Pedido excluído."); await loadDashboard(); }
     setBusy(false);
   }

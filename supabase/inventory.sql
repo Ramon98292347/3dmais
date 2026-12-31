@@ -239,6 +239,9 @@ begin
       where id = movement.product_id and track_stock;
     end loop;
   end if;
+  update public.nfc_paginas
+  set pedido_id = null, atualizado_em = now()
+  where pedido_id = p_order_id;
   delete from public.catalog_inventory_movements where order_id = p_order_id;
   delete from public.catalog_orders where order_id = p_order_id;
   return true;
