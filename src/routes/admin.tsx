@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
-import { AlertTriangle, ArrowLeft, Box, Boxes, ClipboardList, ImagePlus, LogOut, Plus, Save, Search, ShieldCheck, ShoppingCart, Trash2, TrendingUp } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Box, Boxes, Clipboard, ClipboardList, ImagePlus, Link2, LogOut, Plus, Save, Search, ShieldCheck, ShoppingCart, Trash2, TrendingUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -49,7 +49,8 @@ type ProductRow = {
 type OrderRow = {
   order_id: string;
   created_at: string;
-  status: "received" | "processing" | "ready" | "completed" | "cancelled";
+  status: "received" | "processing" | "ready" | "shipped" | "completed" | "cancelled";
+  tracking_code?: string | null;
   payment_status?: "pending" | "approved" | "rejected";
   mercado_pago_payment_id?: string | null;
   payment_status_detail?: string | null;
@@ -168,10 +169,10 @@ function splitList(value: string) {
     .filter(Boolean);
 }
 
-function customerWhatsAppUrl(phone: string, customerName: string, orderId: string) {
+function customerWhatsAppUrl(phone: string, customerName: string, orderId: string, trackingUrl = "") {
   const digits = phone.replace(/\D/g, "");
   const internationalPhone = digits.length <= 11 ? `55${digits}` : digits;
-  const message = `Olá, ${customerName}! Sobre seu pedido ${orderId.slice(0, 8).toUpperCase()} da Criar3D.01:`;
+  const message = `Olá, ${customerName}! Sobre seu pedido ${orderId.slice(0, 8).toUpperCase()} da Criar3D.01. Acompanhe aqui: ${trackingUrl}`;
   return `https://wa.me/${internationalPhone}?text=${encodeURIComponent(message)}`;
 }
 
@@ -213,6 +214,8 @@ function AdminPage() {
   const [orderQuery, setOrderQuery] = useState("");
   const [orderPayment, setOrderPayment] = useState<"all" | "approved" | "pending" | "rejected">("all");
   const [orderStatusFilter, setOrderStatusFilter] = useState<"all" | OrderRow["status"]>("all");
+  const siteOrigin = typeof window === "undefined" ? "" : window.location.origin;
+  const [manualOrder, setManualOrder] = useState({ name: "", whatsapp: "", city: "", state: "ES", item: "", quantity: "1", price: "" });
 
   useEffect(() => {
     let active = true;
@@ -380,6 +383,39 @@ function AdminPage() {
     }
     setOrders((current) => current.map((order) => order.order_id === orderId ? { ...order, status } : order));
     await loadDashboard();
+  }
+
+  function orderTrackingUrl(order: OrderRow) {
+    return order.tracking_code ? `${siteOrigin}/pedido/${order.tracking_code}` : "";
+  }
+
+  async function copyTrackingLink(order: OrderRow) {
+    const url = orderTrackingUrl(order);
+    if (!url) { setPageError("Este pedido ainda não tem link. Execute novamente supabase/orders.sql para gerar links para pedidos antigos."); return; }
+    await navigator.clipboard.writeText(url);
+    setNotice("Link de acompanhamento copiado.");
+  }
+
+  async function createManualOrder(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const quantity = Number(manualOrder.quantity);
+    const price = Number(manualOrder.price);
+    if (!manualOrder.name.trim() || !manualOrder.whatsapp.trim() || !manualOrder.city.trim() || !manualOrder.item.trim() || !Number.isInteger(quantity) || quantity < 1 || price < 0) {
+      setPageError("Preencha cliente, WhatsApp, cidade, produto, quantidade e preço corretamente.");
+      return;
+    }
+    setBusy(true); setPageError(""); setNotice("");
+    const orderId = crypto.randomUUID();
+    const payload = {
+      orderId,
+      customer: { name: manualOrder.name.trim(), whatsapp: manualOrder.whatsapp.trim(), city: manualOrder.city.trim(), state: manualOrder.state.toUpperCase(), cep: "", address: "", number: "", complement: "" },
+      items: [{ productId: `manual-${orderId}`, name: manualOrder.item.trim(), quantity, unitPrice: price, subtotal: quantity * price, selectedOptions: {} }],
+      notes: "Pedido cadastrado manualmente pelo administrador.", subtotal: quantity * price, createdAt: new Date().toISOString(),
+    };
+    const { error } = await database.rpc("record_catalog_order", { p_order: payload });
+    if (error) setPageError("Não foi possível cadastrar o pedido avulso. Confira se supabase/orders.sql foi aplicado.");
+    else { setManualOrder({ name: "", whatsapp: "", city: "", state: "ES", item: "", quantity: "1", price: "" }); setNotice("Pedido avulso cadastrado com link de acompanhamento."); await loadDashboard(); }
+    setBusy(false);
   }
 
   async function addCategory(event: FormEvent<HTMLFormElement>) {
@@ -819,8 +855,9 @@ function AdminPage() {
             <div className="mt-4 grid gap-3 md:grid-cols-[minmax(0,1fr)_180px_180px]">
               <label className="relative block"><Search size={16} className="absolute left-3 top-3 text-muted-foreground" /><Input className="pl-9" placeholder="Buscar por cliente, WhatsApp ou pedido" value={orderQuery} onChange={(event) => setOrderQuery(event.target.value)} /></label>
               <select className="h-10 rounded-md border border-input bg-background px-3 text-sm" value={orderPayment} onChange={(event) => setOrderPayment(event.target.value as typeof orderPayment)}><option value="all">Todos pagamentos</option><option value="approved">Aprovados</option><option value="pending">Pendentes</option><option value="rejected">Recusados</option></select>
-              <select className="h-10 rounded-md border border-input bg-background px-3 text-sm" value={orderStatusFilter} onChange={(event) => setOrderStatusFilter(event.target.value as typeof orderStatusFilter)}><option value="all">Todos status</option><option value="received">Recebidos</option><option value="processing">Em produção</option><option value="ready">Prontos</option><option value="completed">Concluídos</option><option value="cancelled">Cancelados</option></select>
+              <select className="h-10 rounded-md border border-input bg-background px-3 text-sm" value={orderStatusFilter} onChange={(event) => setOrderStatusFilter(event.target.value as typeof orderStatusFilter)}><option value="all">Todos status</option><option value="received">Recebidos</option><option value="processing">Em produção</option><option value="ready">Prontos</option><option value="shipped">Enviados</option><option value="completed">Concluídos</option><option value="cancelled">Cancelados</option></select>
             </div>
+            <details className="mt-4 rounded-xl border bg-muted/20 p-4"><summary className="cursor-pointer text-sm font-semibold">Cadastrar pedido avulso</summary><form className="mt-4 grid gap-3 md:grid-cols-2" onSubmit={createManualOrder}><Input required placeholder="Nome do cliente" value={manualOrder.name} onChange={(event) => setManualOrder({ ...manualOrder, name: event.target.value })} /><Input required placeholder="WhatsApp" value={manualOrder.whatsapp} onChange={(event) => setManualOrder({ ...manualOrder, whatsapp: event.target.value })} /><Input required placeholder="Cidade" value={manualOrder.city} onChange={(event) => setManualOrder({ ...manualOrder, city: event.target.value })} /><Input required maxLength={2} placeholder="UF" value={manualOrder.state} onChange={(event) => setManualOrder({ ...manualOrder, state: event.target.value.toUpperCase() })} /><Input required className="md:col-span-2" placeholder="Produto vendido" value={manualOrder.item} onChange={(event) => setManualOrder({ ...manualOrder, item: event.target.value })} /><Input required type="number" min="1" step="1" placeholder="Quantidade" value={manualOrder.quantity} onChange={(event) => setManualOrder({ ...manualOrder, quantity: event.target.value })} /><Input required type="number" min="0" step="0.01" placeholder="Preço total por unidade" value={manualOrder.price} onChange={(event) => setManualOrder({ ...manualOrder, price: event.target.value })} /><Button className="md:col-span-2" type="submit" disabled={busy}><Plus size={15} /> Cadastrar venda e gerar link</Button></form></details>
           </header>
           {ordersError && <p role="alert" className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-4 text-sm text-amber-800">{ordersError}</p>}
           {!ordersError && !visibleOrders.length && <p className="rounded-2xl border bg-card p-8 text-center text-sm text-muted-foreground">Nenhum pedido encontrado.</p>}
@@ -843,7 +880,9 @@ function AdminPage() {
                         ? [["processing", "Em produção"], ["ready", "Pronto"], ["cancelled", "Cancelado"]]
                         : order.status === "ready"
                           ? [["ready", "Pronto"], ["completed", "Concluído"], ["cancelled", "Cancelado"]]
-                          : [[order.status, order.status === "completed" ? "Concluído" : "Cancelado"]]
+                          : order.status === "shipped"
+                            ? [["shipped", "Enviado"], ["completed", "Concluído"]]
+                            : [[order.status, order.status === "completed" ? "Concluído" : "Cancelado"]]
                     ).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
                   </select>
                 </div>
@@ -854,9 +893,11 @@ function AdminPage() {
                   <p>WhatsApp: {order.customer.whatsapp}</p>
                   <p>{order.customer.city} — {order.customer.state}{order.customer.cep ? ` · CEP ${order.customer.cep}` : ""}</p>
                   {(order.customer.address || order.customer.number || order.customer.complement) && <p>{[order.customer.address, order.customer.number, order.customer.complement].filter(Boolean).join(", ")}</p>}
-                  <Button className="mt-2" size="sm" variant="outline" asChild>
-                    <a href={customerWhatsAppUrl(order.customer.whatsapp, order.customer.name, order.order_id)} target="_blank" rel="noreferrer">Chamar cliente no WhatsApp</a>
-                  </Button>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <Button size="sm" variant="outline" asChild><a href={customerWhatsAppUrl(order.customer.whatsapp, order.customer.name, order.order_id, orderTrackingUrl(order))} target="_blank" rel="noreferrer">Chamar no WhatsApp</a></Button>
+                    <Button size="sm" variant="outline" onClick={() => void copyTrackingLink(order)}><Link2 size={15} /> Copiar acompanhamento</Button>
+                  </div>
+                  {orderTrackingUrl(order) && <a className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary" href={orderTrackingUrl(order)} target="_blank" rel="noreferrer"><Clipboard size={13} /> Abrir link do cliente</a>}
                 </div>
                 <div className="space-y-2 text-sm">
                   <h4 className="font-semibold">Itens do pedido</h4>

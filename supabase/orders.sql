@@ -10,13 +10,27 @@ create table if not exists public.catalog_orders (
   items jsonb not null,
   notes text not null default '',
   subtotal numeric(12, 2) not null check (subtotal >= 0),
+  tracking_code text unique,
   status text not null default 'received'
-    check (status in ('received', 'processing', 'ready', 'completed', 'cancelled'))
+    check (status in ('received', 'processing', 'ready', 'shipped', 'completed', 'cancelled'))
 );
 
 -- Também atualiza instalações anteriores sem substituir pedidos existentes.
 alter table public.catalog_orders
   add column if not exists status text not null default 'received';
+alter table public.catalog_orders
+  add column if not exists tracking_code text;
+
+update public.catalog_orders
+set tracking_code = upper(replace(substr(order_id::text, 1, 10), '-', ''))
+where tracking_code is null;
+
+create unique index if not exists catalog_orders_tracking_code_idx
+  on public.catalog_orders (tracking_code);
+
+alter table public.catalog_orders drop constraint if exists catalog_orders_status_check;
+alter table public.catalog_orders add constraint catalog_orders_status_check
+  check (status in ('received', 'processing', 'ready', 'shipped', 'completed', 'cancelled'));
 
 do $$
 begin
@@ -27,7 +41,7 @@ begin
   ) then
     alter table public.catalog_orders
       add constraint catalog_orders_status_check
-      check (status in ('received', 'processing', 'ready', 'completed', 'cancelled'));
+      check (status in ('received', 'processing', 'ready', 'shipped', 'completed', 'cancelled'));
   end if;
 end;
 $$;
@@ -63,6 +77,7 @@ declare
   item_price numeric(12, 2);
   item_subtotal numeric(12, 2);
   calculated_subtotal numeric(12, 2) := 0;
+  new_tracking_code text;
 begin
   if p_order is null
      or jsonb_typeof(p_order) <> 'object'
@@ -125,15 +140,39 @@ begin
     raise exception 'Invalid order subtotal';
   end if;
 
-  insert into public.catalog_orders (order_id, customer, items, notes, subtotal)
-  values (current_order_id, order_customer, order_items, order_notes, order_subtotal)
+  new_tracking_code := upper(encode(extensions.gen_random_bytes(6), 'hex'));
+
+  insert into public.catalog_orders (order_id, customer, items, notes, subtotal, tracking_code)
+  values (current_order_id, order_customer, order_items, order_notes, order_subtotal, new_tracking_code)
   on conflict (order_id) do nothing;
 
   return current_order_id;
 end;
 $$;
 
+create or replace function public.get_public_order_tracking(p_tracking_code text)
+returns table (
+  tracking_code text,
+  created_at timestamptz,
+  status text,
+  customer_name text,
+  city text,
+  state text,
+  items jsonb,
+  subtotal numeric
+)
+language sql stable security definer set search_path = ''
+as $$
+  select o.tracking_code, o.created_at, o.status,
+    split_part(coalesce(o.customer ->> 'name', 'Cliente'), ' ', 1),
+    o.customer ->> 'city', o.customer ->> 'state', o.items, o.subtotal
+  from public.catalog_orders o
+  where upper(o.tracking_code) = upper(trim(p_tracking_code))
+  limit 1;
+$$;
+
 revoke all on function public.record_catalog_order(jsonb) from public;
 grant execute on function public.record_catalog_order(jsonb) to anon, authenticated, service_role;
+grant execute on function public.get_public_order_tracking(text) to anon, authenticated, service_role;
 
 commit;

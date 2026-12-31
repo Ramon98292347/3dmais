@@ -134,7 +134,7 @@ begin
   if not public.is_catalog_admin() then
     raise exception 'Administrator access required';
   end if;
-  if p_status not in ('received', 'processing', 'ready', 'completed', 'cancelled') then
+  if p_status not in ('received', 'processing', 'ready', 'shipped', 'completed', 'cancelled') then
     raise exception 'Invalid order status';
   end if;
 
@@ -157,7 +157,8 @@ begin
     movement_reason := 'order_cancelled';
     quantity_delta := 1;
   elsif current_status = 'processing' and p_status = 'ready'
-     or current_status = 'ready' and p_status = 'completed'
+     or current_status = 'ready' and p_status in ('shipped', 'completed')
+     or current_status = 'shipped' and p_status = 'completed'
      or current_status = 'received' and p_status = 'cancelled' then
     movement_reason := null;
     quantity_delta := 0;

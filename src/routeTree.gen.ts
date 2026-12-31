@@ -20,6 +20,7 @@ import { Route as AdminNfcRouteImport } from './routes/admin.nfc'
 import { Route as CatalogoIndexRouteImport } from './routes/catalogo.index'
 import { Route as CatalogoSlugRouteImport } from './routes/catalogo.$slug'
 import { Route as PCodigoRouteImport } from './routes/p.$codigo'
+import { Route as PedidoCodigoRouteImport } from './routes/pedido.$codigo'
 import { Route as ApiMercadoPagoWebhookRouteImport } from './routes/api.mercado-pago.webhook'
 import { Route as PCodigoEditarRouteImport } from './routes/p.$codigo.editar'
 
@@ -78,6 +79,11 @@ const PCodigoRoute = PCodigoRouteImport.update({
   path: '/p/$codigo',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PedidoCodigoRoute = PedidoCodigoRouteImport.update({
+  id: '/pedido/$codigo',
+  path: '/pedido/$codigo',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiMercadoPagoWebhookRoute = ApiMercadoPagoWebhookRouteImport.update({
   id: '/api/mercado-pago/webhook',
   path: '/api/mercado-pago/webhook',
@@ -100,6 +106,7 @@ export interface FileRoutesByFullPath {
   '/admin/nfc': typeof AdminNfcRoute
   '/catalogo/$slug': typeof CatalogoSlugRoute
   '/p/$codigo': typeof PCodigoRouteWithChildren
+  '/pedido/$codigo': typeof PedidoCodigoRoute
   '/catalogo/': typeof CatalogoIndexRoute
   '/api/mercado-pago/webhook': typeof ApiMercadoPagoWebhookRoute
   '/p/$codigo/editar': typeof PCodigoEditarRoute
@@ -114,6 +121,7 @@ export interface FileRoutesByTo {
   '/admin/nfc': typeof AdminNfcRoute
   '/catalogo/$slug': typeof CatalogoSlugRoute
   '/p/$codigo': typeof PCodigoRouteWithChildren
+  '/pedido/$codigo': typeof PedidoCodigoRoute
   '/catalogo': typeof CatalogoIndexRoute
   '/api/mercado-pago/webhook': typeof ApiMercadoPagoWebhookRoute
   '/p/$codigo/editar': typeof PCodigoEditarRoute
@@ -130,6 +138,7 @@ export interface FileRoutesById {
   '/admin/nfc': typeof AdminNfcRoute
   '/catalogo/$slug': typeof CatalogoSlugRoute
   '/p/$codigo': typeof PCodigoRouteWithChildren
+  '/pedido/$codigo': typeof PedidoCodigoRoute
   '/catalogo/': typeof CatalogoIndexRoute
   '/api/mercado-pago/webhook': typeof ApiMercadoPagoWebhookRoute
   '/p/$codigo/editar': typeof PCodigoEditarRoute
@@ -147,6 +156,7 @@ export interface FileRouteTypes {
     | '/admin/nfc'
     | '/catalogo/$slug'
     | '/p/$codigo'
+    | '/pedido/$codigo'
     | '/catalogo/'
     | '/api/mercado-pago/webhook'
     | '/p/$codigo/editar'
@@ -161,6 +171,7 @@ export interface FileRouteTypes {
     | '/admin/nfc'
     | '/catalogo/$slug'
     | '/p/$codigo'
+    | '/pedido/$codigo'
     | '/catalogo'
     | '/api/mercado-pago/webhook'
     | '/p/$codigo/editar'
@@ -176,6 +187,7 @@ export interface FileRouteTypes {
     | '/admin/nfc'
     | '/catalogo/$slug'
     | '/p/$codigo'
+    | '/pedido/$codigo'
     | '/catalogo/'
     | '/api/mercado-pago/webhook'
     | '/p/$codigo/editar'
@@ -190,6 +202,7 @@ export interface RootRouteChildren {
   NfcRoute: typeof NfcRoute
   SobreRoute: typeof SobreRoute
   PCodigoRoute: typeof PCodigoRouteWithChildren
+  PedidoCodigoRoute: typeof PedidoCodigoRoute
   ApiMercadoPagoWebhookRoute: typeof ApiMercadoPagoWebhookRoute
 }
 
@@ -272,6 +285,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PCodigoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/pedido/$codigo': {
+      id: '/pedido/$codigo'
+      path: '/pedido/$codigo'
+      fullPath: '/pedido/$codigo'
+      preLoaderRoute: typeof PedidoCodigoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/mercado-pago/webhook': {
       id: '/api/mercado-pago/webhook'
       path: '/api/mercado-pago/webhook'
@@ -333,6 +353,7 @@ const rootRouteChildren: RootRouteChildren = {
   NfcRoute: NfcRoute,
   SobreRoute: SobreRoute,
   PCodigoRoute: PCodigoRouteWithChildren,
+  PedidoCodigoRoute: PedidoCodigoRoute,
   ApiMercadoPagoWebhookRoute: ApiMercadoPagoWebhookRoute,
 }
 export const routeTree = rootRouteImport
