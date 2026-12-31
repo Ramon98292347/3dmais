@@ -222,7 +222,7 @@ as $$
 declare pagina_id uuid;
 begin
   if p_tipo not in ('foto', 'video') then raise exception 'Invalid media type'; end if;
-  if p_tamanho_bytes is not null and p_tamanho_bytes > case when p_tipo = 'video' then 262144000 else 10485760 end then
+  if p_tamanho_bytes is not null and p_tamanho_bytes > (case when p_tipo = 'video' then 262144000 else 10485760 end) then
     raise exception 'Media exceeds the allowed size';
   end if;
   select p.id into pagina_id from public.nfc_paginas p
