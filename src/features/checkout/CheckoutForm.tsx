@@ -16,10 +16,10 @@ import { money } from "../catalog/catalogService";
 import {
   createOrderPayload,
   createMercadoPagoPreference,
-  checkoutService,
   lookupPostalCode,
   validateCustomer,
 } from "./checkoutService";
+import { cartQuote, type CheckoutMethod } from "./pricing";
 import { readCustomerProfile, saveCustomerProfile } from "./customerProfile";
 const states = [
   "AC",
@@ -52,7 +52,6 @@ const states = [
 ];
 export function CheckoutForm({ onBack, onClose }: { onBack: () => void; onClose: () => void }) {
   const cart = useCart();
-  const sendOrder = useServerFn(checkoutService.submitOrder);
   const createPreference = useServerFn(createMercadoPagoPreference);
   const [customer, setCustomer] = useState<CustomerData>({
     name: "",
@@ -64,6 +63,12 @@ export function CheckoutForm({ onBack, onClose }: { onBack: () => void; onClose:
     number: "",
     complement: "",
   });
+  const [method, setMethod] = useState<CheckoutMethod>("checkout_pro");
+  const [payerEmail, setPayerEmail] = useState("");
+  const [documentType, setDocumentType] = useState<"CPF" | "CNPJ">("CPF");
+  const [payerDocument, setPayerDocument] = useState("");
+  const pixQuote = cartQuote(cart.items, "pix");
+  const quote = cartQuote(cart.items, method);
   const [notes, setNotes] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [stage, setStage] = useState<"form" | "review" | "success">("form");
@@ -148,23 +153,21 @@ export function CheckoutForm({ onBack, onClose }: { onBack: () => void; onClose:
     setBusy(true);
     setSubmitError("");
     try {
-      const payload = createOrderPayload(customer, cart.items, notes, orderId ?? undefined);
+      const document = payerDocument.replace(/\D/g, "");
+      if (method === "pix" && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payerEmail.trim()) || document.length !== (documentType === "CPF" ? 11 : 14))) {
+        setSubmitError("Informe o e-mail e o CPF ou CNPJ para gerar o Pix.");
+        return;
+      }
+      const payload = createOrderPayload(customer, cart.items, notes, orderId ?? undefined, method);
       setOrderId(payload.orderId);
-      const payment = await createPreference({ data: payload });
+      const payment = await createPreference({ data: { order: payload, method, ...(method === "pix" ? { payer: { email: payerEmail.trim(), documentType, document } } : {}) } });
       if (!payment.success) {
         setSubmitError(
           payment.error === "payment_not_configured"
             ? "O pagamento ainda não foi configurado no servidor."
-            : "Não foi possível abrir o pagamento. Tente novamente.",
-        );
-        return;
-      }
-      const result = await sendOrder({ data: payload });
-      if (!result.success) {
-        setSubmitError(
-          result.error === "history_unavailable"
-            ? "O histórico ainda não foi configurado. Execute supabase/orders.sql no SQL Editor do Supabase e tente novamente."
-            : "O pedido ficou salvo no histórico, mas não conseguimos avisar o atendimento pelo webhook. Tente novamente.",
+            : payment.error === "price_changed"
+              ? "Os preços ou opções mudaram. Atualize a loja antes de tentar novamente."
+              : "Não foi possível abrir o pagamento. Tente novamente.",
         );
         return;
       }
@@ -343,15 +346,28 @@ export function CheckoutForm({ onBack, onClose }: { onBack: () => void; onClose:
               )}
               {customer.cep && <span>CEP {customer.cep}</span>}
             </div>
+            <fieldset className="customer-review">
+              <legend className="summary-title">Forma de pagamento</legend>
+              <label><input type="radio" checked={method === "checkout_pro"} onChange={() => { setMethod("checkout_pro"); setOrderId(null); }} /> Mercado Pago — preço normal</label>
+              <label><input type="radio" checked={method === "pix"} disabled={!pixQuote.applies} onChange={() => { setMethod("pix"); setOrderId(null); }} /> Pix — R$ 65 por peça tradicional participante na compra de 3 ou mais</label>
+              {pixQuote.applies && <small>Economize {money(pixQuote.discount)} pagando o pedido à vista no Pix.</small>}
+              {!pixQuote.applies && pixQuote.eligibleQuantity > 0 && <small>Adicione mais {3 - pixQuote.eligibleQuantity} peça(s) participante(s) para aproveitar a oferta no Pix.</small>}
+              {method === "pix" && <>
+                <label className="field">E-mail para pagamento<input type="email" value={payerEmail} onChange={(e) => { setOrderId(null); setPayerEmail(e.target.value); }} /></label>
+                <label className="field">Documento<select value={documentType} onChange={(e) => { setOrderId(null); setDocumentType(e.target.value as "CPF" | "CNPJ"); }}><option>CPF</option><option>CNPJ</option></select></label>
+                <label className="field">{documentType}<input inputMode="numeric" value={payerDocument} onChange={(e) => { setOrderId(null); setPayerDocument(e.target.value.replace(/\D/g, "").slice(0, 14)); }} /></label>
+                <small>Dados solicitados pelo Mercado Pago para emitir seu Pix; não ficam salvos no perfil da loja.</small>
+              </>}
+            </fieldset>
             <h4 className="summary-title">Resumo do pedido</h4>
             <div className="order-summary">
-              {cart.items.map((item) => (
+              {cart.items.map((item, index) => (
                 <div key={item.key}>
                   <div>
                     <strong>{item.product.name}</strong>
                     {item.variantId && <small>Variação: {variantLabel(item)}</small>}
                     <small>
-                      {item.quantity} × {money(item.product.price)}
+                      {item.quantity} × {money(quote.lines[index]!.unitPrice)}
                     </small>
                     {Object.entries(item.selectedOptions)
                       .filter(([, v]) => v)
@@ -361,7 +377,7 @@ export function CheckoutForm({ onBack, onClose }: { onBack: () => void; onClose:
                         </small>
                       ))}
                   </div>
-                  <strong>{money(item.product.price * item.quantity)}</strong>
+                  <strong>{money(quote.lines[index]!.subtotal)}</strong>
                 </div>
               ))}
             </div>
@@ -381,7 +397,7 @@ export function CheckoutForm({ onBack, onClose }: { onBack: () => void; onClose:
       <div className="drawer-bottom">
         <div className="cart-subtotal">
           <span>Total dos produtos</span>
-          <strong>{money(cart.subtotal)}</strong>
+          <strong>{money(stage === "review" ? quote.subtotal : cart.subtotal)}</strong>
         </div>
         {stage === "form" ? (
           <Button size="lg" type="submit" form="checkout-form">
@@ -396,13 +412,13 @@ export function CheckoutForm({ onBack, onClose }: { onBack: () => void; onClose:
               </>
             ) : (
               <>
-                Pagar com Mercado Pago <ArrowRight />
+                {method === "pix" ? "Gerar Pix" : "Pagar com Mercado Pago"} <ArrowRight />
               </>
             )}
           </Button>
         )}
         <p className="checkout-disclaimer">
-          Você será direcionado ao Mercado Pago para concluir com Pix, cartão ou boleto.
+          {method === "pix" ? "Você será direcionado ao Mercado Pago para concluir exclusivamente com Pix." : "Você será direcionado ao Mercado Pago para concluir com Pix, cartão ou boleto."}
         </p>
       </div>
     </>

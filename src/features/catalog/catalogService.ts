@@ -12,6 +12,7 @@ type ProductRow = {
   short_description: string;
   description: string;
   price: number | string;
+  pix_bulk_eligible?: boolean;
   compare_at_price: number | string | null;
   is_active: boolean;
   is_featured: boolean;
@@ -49,6 +50,7 @@ type ProductVariantRow = {
   name: string;
   color: string | null;
   price: number | string;
+  pix_bulk_eligible?: boolean;
   compare_at_price: number | string | null;
   shopee_id: string | null;
   shopee_url: string | null;
@@ -62,7 +64,7 @@ async function fetchProducts(): Promise<Product[]> {
     database.from("categories").select("id, name").eq("is_active", true),
     database
       .from("products")
-      .select("id, category_id, slug, name, short_description, description, price, compare_at_price, is_active, is_featured, badge, material, dimensions, production_time, features, notes, keywords, created_at")
+      .select("id, category_id, slug, name, short_description, description, price, compare_at_price, pix_bulk_eligible, is_active, is_featured, badge, material, dimensions, production_time, features, notes, keywords, created_at")
       .eq("is_active", true)
       .order("created_at", { ascending: false }),
     database.from("product_images").select("*").order("sort_order"),
@@ -70,7 +72,7 @@ async function fetchProducts(): Promise<Product[]> {
     database.from("product_variants").select("*").eq("is_active", true).order("sort_order"),
   ]);
 
-  for (const result of [categories, productRows, imageRows, optionRows]) {
+  for (const result of [categories, productRows, imageRows, optionRows, variantRows]) {
     if (result.error) throw new Error(`Falha ao carregar o catálogo: ${result.error.message}`);
   }
 
@@ -104,6 +106,7 @@ async function fetchProducts(): Promise<Product[]> {
     description: row.description,
     category: categoryNames.get(row.category_id) ?? "",
     price: Number(row.price),
+    pixBulkEligible: row.pix_bulk_eligible === true,
     ...(row.compare_at_price === null ? {} : { compareAtPrice: Number(row.compare_at_price) }),
     isActive: row.is_active,
     isFeatured: row.is_featured,
@@ -132,6 +135,7 @@ async function fetchProducts(): Promise<Product[]> {
       name: variant.name,
       ...(variant.color ? { color: variant.color } : {}),
       price: Number(variant.price),
+      pixBulkEligible: variant.pix_bulk_eligible === true,
       ...(variant.compare_at_price === null ? {} : { compareAtPrice: Number(variant.compare_at_price) }),
       ...(variant.shopee_id ? { shopeeId: variant.shopee_id } : {}),
       ...(variant.shopee_url ? { shopeeUrl: variant.shopee_url } : {}),

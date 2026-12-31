@@ -30,18 +30,18 @@
 }
 :root {
   --background: oklch(1 0 0);
-  --foreground: oklch(0.22 0.057 262);
-  --primary: oklch(0.51 0.208 260);
+  --foreground: #0b1733;
+  --primary: #075dd8;
   --primary-foreground: oklch(1 0 0);
   --secondary: oklch(0.956 0.023 258);
-  --muted: oklch(0.974 0.005 260);
+  --muted: #f5f7fa;
   --muted-foreground: oklch(0.53 0.023 261);
   --accent: oklch(0.965 0.018 258);
   --border: oklch(0.918 0.011 260);
-  --navy: oklch(0.218 0.071 261);
+  --navy: #071a3a;
   --hero-ink: oklch(0.96 0.012 256);
   --hero-muted: oklch(0.8 0.03 256);
-  --bright: oklch(0.65 0.19 255);
+  --bright: #1684ff;
   --whatsapp: oklch(0.61 0.168 153);
   --destructive: oklch(0.55 0.21 27);
   --shadow-soft: 0 4px 20px oklch(0.22 0.057 262 / 0.055);
@@ -2102,3 +2102,141 @@ img {
 .nfc-entry-page{min-height:100vh;display:grid;place-items:center;padding:24px;background:linear-gradient(145deg,#f5f8fd,#e5f0ff)}.nfc-entry-card{width:min(100%,430px);padding:38px 30px;text-align:center;background:#fff;border:1px solid #dce7f4;border-radius:24px;box-shadow:0 20px 60px rgba(7,26,58,.1)}.nfc-entry-brand{display:flex;justify-content:center;align-items:center;gap:8px;color:#075dd8;font:700 13px var(--font-display);margin-bottom:32px}.nfc-entry-card>.nfc-icon-bubble{margin:0 auto 18px}.nfc-entry-card h1{font-size:34px;margin:10px 0 12px}.nfc-entry-card>p:not(.nfc-eyebrow){color:#687891;line-height:1.6;margin-bottom:25px}.nfc-entry-card form{display:grid;gap:10px}.nfc-entry-card form button{width:100%}.nfc-admin-links{display:flex;gap:12px;margin-top:8px}.nfc-admin-links a{font-size:10px;color:#075dd8;font-weight:700}.nfc-admin-links a:hover{text-decoration:underline}
 .nfc-slideshow{position:relative}.nfc-slideshow>span{position:absolute;right:14px;bottom:14px;padding:5px 9px;border-radius:20px;background:rgba(7,26,58,.72);color:#fff;font-size:10px}
 .nfc-existing-media{display:grid;gap:8px}.nfc-existing-media>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:8px}.nfc-existing-media img,.nfc-existing-media video{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;background:#eef3fb}
+
+/* RF storefront — public catalog and shared brand shell */
+.announcement { min-height: 30px; font-size: 11px; }
+.announcement > span:first-child { font-size: 10px; letter-spacing: .09em; }
+.site-header { box-shadow: 0 3px 18px #071a3a08; }
+.header-inner { height: 84px; gap: 24px; }
+.brand img { width: 60px; height: 60px; }
+.brand strong { font-size: 24px; letter-spacing: -.05em; }
+.brand > span > small { font-size: 8px; letter-spacing: .07em; margin-top: 2px; }
+.desktop-nav { font-size: 14px; font-weight: 650; gap: 24px; }
+.cart-button { min-height: 44px; border-radius: 10px; font-size: 13px; }
+.catalog-hero { min-height: 450px; height: auto; display: grid; align-items: center; isolation: isolate; }
+.catalog-hero > img { opacity: 1; object-position: center 52%; z-index: -2; }
+.catalog-hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg,#071a3afa 0%,#071a3ae0 45%,#071a3a22 78%); }
+.hero-inner { height: auto; min-height: 450px; padding-block: 48px 70px; }
+.hero-inner .eyebrow { font-size: 11px; color: #e4efff; letter-spacing: .13em; }
+.hero-inner h1 { font-size: clamp(35px,4vw,57px); max-width: 740px; line-height: 1.14; letter-spacing: -.045em; margin: 18px 0; }
+.hero-inner h1 > span { color: #afd4ff; }
+.hero-inner p { font-size: 16px; line-height: 1.65; color: #e0e9f8; max-width: 510px; margin-bottom: 24px; }
+.hero-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.hero-inner .hero-actions button { padding: 0 20px; min-height: 48px; font-size: 13px; font-weight: 700; border-radius: 9px; }
+.hero-inner .hero-actions .hero-secondary { color: #fff; border: 1px solid #ffffff80; background: #ffffff12; }
+.hero-inner .hero-actions .hero-secondary:hover { color: #fff; background: #ffffff25; }
+.hero-signature { right: auto; left: 0; bottom: 22px; color: #d0e4fc; font-size: 9px; }
+.trust-band > .container { min-height: 76px; }
+.trust-band > .container > span { font-size: 13px; }
+.trust-band strong { font-weight: 750; }
+.rf-discovery { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; padding-top: 30px; }
+.rf-discovery article { display: flex; gap: 18px; align-items: flex-start; padding: 24px; border-radius: 16px; border: 1px solid #dfe8f2; background: #f5f7fa; }
+.rf-discovery .rf-discovery-nfc { background: #eef5ff; border-color: #d7e8ff; }
+.rf-discovery-icon { display: grid; flex-shrink: 0; place-items: center; width: 48px; height: 48px; color: #075dd8; background: #fff; border: 1px solid #d6e4f7; border-radius: 13px; }
+.rf-discovery h2 { font-size: 23px; font-weight: 850; margin-block: 5px 8px; letter-spacing: -.035em; }
+.rf-discovery p { font-size: 13px; line-height: 1.6; color: #526178; }
+.rf-discovery button,.rf-discovery a { justify-content: flex-start; padding-left: 0; height: auto; min-height: 40px; font-weight: 700; }
+.catalog-section h2,.highlights-heading h2 { font-weight: 850; letter-spacing: -.035em; }
+.catalog-section-heading .demo-note { color: #526178; }
+.search-box { height: 52px; border-radius: 10px; background: #fff; }
+.search-box:focus-within { border-color: #075dd8; box-shadow: 0 0 0 3px #1684ff22; }
+.search-box input { font-size: 14px; }
+.sort-box,.sort-box select { font-size: 13px; }
+.sort-box select { height: 46px; border-radius: 10px; }
+.category-filter,.price-filter label { font-size: 12px; }
+.category-filter { min-height: 40px; border-radius: 8px; }
+.product-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 20px; }
+.product-card { display: flex; flex-direction: column; border-radius: 14px; box-shadow: 0 3px 12px #071a3a08; }
+.product-image { aspect-ratio: 1; border-bottom: 1px solid #eef1f6; }
+.product-image > img { object-fit: contain; }
+.product-info { flex: 1; display: flex; flex-direction: column; padding: 17px 15px; min-width: 0; }
+.product-name { font-size: 15px; color: #0b1733; }
+.product-category { font-size: 10px; color: #075dd8; font-weight: 700; }
+.product-info > p { font-size: 12px; line-height: 1.5; }
+.product-info .price-line { margin-top: auto; padding-top: 13px; }
+.price-line small { font-size: 11px; }
+.price-line strong { font-size: 22px; color: #071a3a; }
+.product-badge { font-size: 9px; border-radius: 6px; padding: 6px 8px; }
+.product-actions { grid-template-columns: 1fr; gap: 7px; }
+.product-actions > * { min-height: 42px; padding-inline: 8px; border-radius: 8px; font-size: 12px; }
+.product-actions svg { width: 15px; height: 15px; }
+.footer-brand { align-items: center; gap: 12px; }
+.footer-brand img { border-radius: 50%; }
+.footer-brand span { display: grid; line-height: 1.2; }
+.footer-brand small { display: block; font-size: 12px; color: #b8cdec; font-weight: 600; }
+@media (min-width: 1500px) {
+  .product-grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
+}
+@media (max-width: 1050px) {
+  .desktop-nav { gap: 16px; font-size: 12px; }
+  .header-inner { gap: 16px; }
+  .product-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 860px) {
+  .header-inner { grid-template-columns: minmax(0,1fr) auto; }
+  .desktop-nav { display: none; }
+  .menu-button { display: inline-flex; }
+}
+@media (max-width: 760px) {
+  .announcement { font-size: 9px; }
+  .announcement > span:first-child { font-size: 8px; }
+  .header-inner { height: 72px; gap: 8px; }
+  .brand img { width: 46px; height: 46px; }
+  .brand strong { font-size: 22px; }
+  .brand > span > small { font-size: 6.5px; }
+  .cart-button { min-height: 42px; }
+  .menu-button { min-height: 44px; min-width: 44px; }
+  .catalog-hero { min-height: 420px; }
+  .catalog-hero > img { object-position: 68% center; }
+  .catalog-hero::before { background: linear-gradient(110deg,#071a3afa,#071a3acb 57%,#071a3a55); }
+  .hero-inner { min-height: 420px; padding-block: 38px 56px; }
+  .hero-inner h1 { font-size: clamp(33px,7.7vw,43px); }
+  .hero-inner p { font-size: 14px; max-width: 470px; }
+  .hero-inner .eyebrow { font-size: 10px; }
+  .hero-actions { gap: 8px; }
+  .hero-inner .hero-actions button { padding-inline: 14px; font-size: 12px; min-height: 44px; }
+  .hero-signature { font-size: 8px; }
+  .trust-band > .container { min-height: 70px; }
+  .trust-band > .container > span { font-size: 11px; }
+  .rf-discovery { grid-template-columns: 1fr; gap: 10px; padding-top: 20px; }
+  .rf-discovery article { padding: 16px; gap: 12px; border-radius: 12px; }
+  .rf-discovery-icon { width: 42px; height: 42px; }
+  .rf-discovery h2 { font-size: 20px; margin-block: 4px 6px; }
+  .rf-discovery p { font-size: 12px; }
+  .catalog-section-heading .demo-note { display: none; }
+  .sort-box select,.mobile-filter { min-height: 44px; font-size: 12px; }
+  .product-grid { gap: 12px 10px; }
+  .product-info { padding: 12px 10px; }
+  .product-name { font-size: 13px; min-height: 0; }
+  .product-category { font-size: 9px; }
+  .product-info > p { font-size: 11px; }
+  .price-line strong { font-size: 19px; }
+  .product-actions > * { font-size: 11px; padding-inline: 6px; min-height: 42px; }
+}
+@media(max-width:350px) {
+  .brand > span > small { letter-spacing: 0; }
+  .brand strong { font-size: 19px; }
+  .brand img { width: 36px; height: 36px; }
+  .hero-inner h1 { font-size: 30px; }
+  .product-actions > * { font-size: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .product-card:hover, .product-card:hover .product-image > img { transform: none; }
+}
+
+/* Atalhos do dono no mesmo endereço NFC/QR, sem conceder acesso de edição. */
+.nfc-owner-actions{padding:22px 24px;border-top:1px solid #e8eef6;background:#f6f9fe;text-align:left;display:grid;gap:10px}
+.nfc-message-card .nfc-owner-actions{margin:24px -12px -30px;padding:18px;border:1px solid #dce7f4;border-radius:16px}
+.nfc-owner-title,.nfc-settings-section h2{display:flex;align-items:center;gap:8px;color:#071a3a;font-weight:750}
+.nfc-owner-actions p,.nfc-settings-section p{font-size:13px;line-height:1.55;color:#586a85;margin:0}
+.nfc-owner-buttons{display:grid;gap:8px}
+.nfc-owner-buttons a{min-height:46px;white-space:normal;justify-content:flex-start}
+.nfc-settings-section{scroll-margin-top:24px;display:grid;gap:14px;padding:20px;border:1px solid #dce7f4;border-radius:16px;background:#f8fbff}
+.nfc-settings-section h2{font-size:18px;margin:0}
+.nfc-privacy-options{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.nfc-privacy-options label{display:flex;align-items:center;gap:10px;border:1px solid #dce7f4;background:white;padding:13px;border-radius:12px;cursor:pointer}
+.nfc-privacy-options label.selected{border-color:#075dd8;background:#edf5ff;box-shadow:0 0 0 1px #075dd8}
+.nfc-privacy-options label>svg{flex-shrink:0;color:#075dd8}.nfc-privacy-options label input{accent-color:#075dd8}
+.nfc-privacy-options small,.nfc-settings-section label>small{display:block;color:#586a85;font-weight:400;font-size:11px;line-height:1.4;margin-top:4px}
+.nfc-upload-label{border:1px dashed #075dd8;background:#fff;padding:15px;border-radius:12px}
+@media(max-width:480px){.nfc-privacy-options{grid-template-columns:1fr}.nfc-settings-section{padding:15px}}

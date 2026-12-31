@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRight, Menu, MessageCircle, ShoppingBag, Layers3, MapPin } from "lucide-react";
+import { ArrowUpRight, Menu, MessageCircle, ShoppingBag, MapPin, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import logo from "@/assets/brand-logo.webp";
 import { useCart } from "../cart/CartProvider";
@@ -26,6 +26,9 @@ export function Header() {
       >
         Categorias
       </Link>
+      <Link to="/nfc" activeProps={{ className: "nav-active" }} onClick={() => setMenu(false)}>
+        <Smartphone size={15} /> NFC
+      </Link>
       <Link to="/sobre" activeProps={{ className: "nav-active" }} onClick={() => setMenu(false)}>
         Sobre nós
       </Link>
@@ -37,15 +40,15 @@ export function Header() {
   return (
     <>
       <div className="announcement">
-        <span>CRIATIVIDADE + TECNOLOGIA</span>
+        <span>RF TECNOLOGIA &amp; CRIAR3D</span>
         <i />
-        <span>Peças únicas. Possibilidades infinitas.</span>
+        <span>Inovação • Automação • Confiança</span>
       </div>
       <header className="site-header">
         <div className="container header-inner">
           <Link to="/catalogo" className="brand" aria-label="Criar3D.01 — Catálogo">
             <img src={logo} width={68} height={68} alt="Logo Criar3D.01" />
-            <span><small>UMA MARCA RF TECNOLOGIA</small></span>
+            <span><strong>Criar<span>3D</span>.01</strong><small>UMA MARCA RF TECNOLOGIA</small></span>
           </Link>
           <nav className="desktop-nav">{navigation}</nav>
           <div className="header-actions">
@@ -90,7 +93,8 @@ export function Footer() {
         <div className="container footer-main">
           <div>
             <Link className="footer-brand" to="/catalogo">
-              <Layers3 size={26} /> criar3D.01
+              <img src={logo} width={44} height={44} alt="" />
+              <span>Criar3D.01<small>RF Tecnologia</small></span>
             </Link>
             <p>
               Tecnologia para criar.
@@ -103,6 +107,7 @@ export function Footer() {
             <h4>Explore</h4>
             <Link to="/catalogo">Catálogo</Link>
             <Link to="/categorias">Categorias</Link>
+            <Link to="/nfc">Acessar minha peça NFC</Link>
             <Link to="/admin">Área administrativa</Link>
           </div>
           <div>
