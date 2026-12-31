@@ -1,0 +1,14 @@
+.tracking-step.active.tracking-step-received{color:#2563eb}
+.tracking-step.active.tracking-step-received .tracking-step-icon{background:#2563eb;border-color:#2563eb}
+.tracking-step.active.tracking-step-received:not(:last-child)::after{background:#93c5fd}
+.tracking-step.active.tracking-step-processing{color:#d97706}
+.tracking-step.active.tracking-step-processing .tracking-step-icon{background:#d97706;border-color:#d97706}
+.tracking-step.active.tracking-step-processing:not(:last-child)::after{background:#fcd34d}
+.tracking-step.active.tracking-step-ready{color:#059669}
+.tracking-step.active.tracking-step-ready .tracking-step-icon{background:#059669;border-color:#059669}
+.tracking-step.active.tracking-step-ready:not(:last-child)::after{background:#6ee7b7}
+.tracking-step.active.tracking-step-shipped{color:#7c3aed}
+.tracking-step.active.tracking-step-shipped .tracking-step-icon{background:#7c3aed;border-color:#7c3aed}
+.tracking-step.active.tracking-step-shipped:not(:last-child)::after{background:#c4b5fd}
+.tracking-step.active.tracking-step-completed{color:#0891b2}
+.tracking-step.active.tracking-step-completed .tracking-step-icon{background:#0891b2;border-color:#0891b2}
