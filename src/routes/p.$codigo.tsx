@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
-import { Heart, LockKeyhole, Pencil, Sparkles } from "lucide-react";
+import { Heart, LockKeyhole, Sparkles } from "lucide-react";
 import { getPublicNfcPage } from "@/features/nfc/nfc.functions";
 
 export const Route = createFileRoute("/p/$codigo")({
@@ -24,7 +24,7 @@ function PublicNfcPage() {
         <div className="nfc-brand-mark"><Sparkles size={16} /> RF Tecnologia</div>
         {page.video_url ? <video className="nfc-video nfc-cover" src={page.video_url} controls playsInline preload="metadata" /> : photos.length ? <div className="nfc-slideshow"><img className="nfc-cover" src={photos[photoIndex]?.url_s3 ?? page.foto_capa_url ?? ""} alt={`Imagem da surpresa ${photoIndex + 1}`} /><span>{photoIndex + 1} / {photos.length}</span></div> : page.foto_capa_url ? <img className="nfc-cover" src={page.foto_capa_url} alt="Imagem da surpresa" /> : <div className="nfc-cover nfc-cover-empty"><Heart size={38} /><span>Uma surpresa foi preparada para você</span></div>}
         <div className="nfc-public-copy"><p className="nfc-eyebrow">Uma mensagem especial</p><h1>{page.nome_exibicao}</h1><p className="nfc-message">{page.mensagem || "Esta página foi criada com carinho especialmente para você."}</p></div>
-        <div className="nfc-public-footer"><span><Sparkles size={14} /> Feito com carinho</span><a href={`/p/${page.codigo_publico}/editar`}><Pencil size={14} /> Editar conteúdo</a></div>
+        <div className="nfc-public-footer"><span><Sparkles size={14} /> Feito com carinho</span></div>
       </section>
     </main>
   );
