@@ -329,6 +329,7 @@ end;
 $$;
 
 drop function if exists public.nfc_update_page(text, text, text, text, text, text, text);
+drop function if exists public.nfc_update_page(text, text, text, text, text, text, text, boolean, text);
 create function public.nfc_update_page(
   p_codigo_publico text,
   p_codigo_edicao text,
