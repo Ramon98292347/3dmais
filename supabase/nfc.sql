@@ -239,8 +239,18 @@ begin
 end;
 $$;
 
+create or replace function public.admin_delete_nfc_page(p_page_id uuid)
+returns boolean language plpgsql volatile security definer set search_path = ''
+as $$
+begin
+  if not public.is_catalog_admin() then raise exception 'Administrator access required'; end if;
+  delete from public.nfc_paginas where id = p_page_id;
+  return found;
+end;
+$$;
+
 revoke all on function public.nfc_codigo(integer), public.admin_create_nfc_page(text, text), public.nfc_get_editor_page(text, text), public.nfc_update_page(text, text, text, text, text, text, text), public.nfc_reset_edit_code(uuid) from public;
-grant execute on function public.admin_create_nfc_page(text, text), public.nfc_reset_edit_code(uuid), public.admin_publish_nfc_page(uuid) to authenticated, service_role;
+grant execute on function public.admin_create_nfc_page(text, text), public.nfc_reset_edit_code(uuid), public.admin_publish_nfc_page(uuid), public.admin_delete_nfc_page(uuid) to authenticated, service_role;
 grant execute on function public.nfc_get_editor_page(text, text), public.nfc_get_editor_media(text, text), public.nfc_get_public_page(text), public.nfc_get_public_media(text), public.nfc_add_media(text, text, text, text, bigint, integer), public.nfc_update_page(text, text, text, text, text, text, text) to anon, authenticated, service_role;
 
 commit;

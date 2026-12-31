@@ -646,6 +646,20 @@ function AdminPage() {
     else await loadDashboard();
   }
 
+  async function deleteProduct(product: ProductRow) {
+    if (!window.confirm(`Excluir definitivamente o produto "${product.name}"? Esta ação não pode ser desfeita.`)) return;
+    setBusy(true);
+    setPageError("");
+    const { error } = await database.from("products").delete().eq("id", product.id);
+    if (error) setPageError("Não foi possível excluir o produto. Verifique se existem pedidos usando este produto.");
+    else {
+      if (editingId === product.id) resetProductForm();
+      setNotice("Produto excluído.");
+      await loadDashboard();
+    }
+    setBusy(false);
+  }
+
   const normalizedProductQuery = productQuery.trim().toLocaleLowerCase("pt-BR");
   const visibleProducts = products.filter((product) => {
     const matchesQuery = !normalizedProductQuery || [product.name, product.slug, product.short_description]
@@ -1074,7 +1088,7 @@ function AdminPage() {
           <section className="rounded-2xl border bg-card p-5 shadow-sm">
             <div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-semibold">Produtos</h2><span className="text-sm text-muted-foreground">{visibleProducts.length} de {products.length}</span></div>
             <div className="mb-4 space-y-2"><label className="relative block"><Search size={16} className="absolute left-3 top-3 text-muted-foreground" /><Input className="pl-9" placeholder="Buscar produto" value={productQuery} onChange={(event) => setProductQuery(event.target.value)} /></label><select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={productVisibility} onChange={(event) => setProductVisibility(event.target.value as typeof productVisibility)}><option value="all">Todos os produtos</option><option value="published">Publicados</option><option value="draft">Rascunhos</option></select></div>
-            {visibleProducts.length ? <ul className="max-h-[620px] space-y-3 overflow-y-auto pr-1">{visibleProducts.map((product) => <li key={product.id} className="flex items-start justify-between gap-3 border-b pb-3"><div className="min-w-0"><p className="truncate font-medium">{product.name}</p><p className="text-xs text-muted-foreground">R$ {Number(product.price).toFixed(2)} · {product.is_active ? "Publicado" : "Rascunho"}{product.track_stock ? ` · estoque ${product.stock_quantity}` : ""}</p></div><div className="flex shrink-0 gap-1"><Button size="sm" variant="outline" onClick={() => editProduct(product)}>Editar</Button><Button size="sm" variant="ghost" onClick={() => void toggleProduct(product)}>{product.is_active ? "Ocultar" : "Publicar"}</Button></div></li>)}</ul> : <p className="text-sm text-muted-foreground">Nenhum produto encontrado.</p>}
+            {visibleProducts.length ? <ul className="max-h-[620px] space-y-3 overflow-y-auto pr-1">{visibleProducts.map((product) => <li key={product.id} className="flex items-start justify-between gap-3 border-b pb-3"><div className="min-w-0"><p className="truncate font-medium">{product.name}</p><p className="text-xs text-muted-foreground">R$ {Number(product.price).toFixed(2)} · {product.is_active ? "Publicado" : "Rascunho"}{product.track_stock ? ` · estoque ${product.stock_quantity}` : ""}</p></div><div className="flex shrink-0 gap-1"><Button size="sm" variant="outline" onClick={() => editProduct(product)}>Editar</Button><Button size="sm" variant="ghost" onClick={() => void toggleProduct(product)}>{product.is_active ? "Ocultar" : "Publicar"}</Button><Button size="icon" variant="ghost" className="text-destructive" aria-label={`Excluir ${product.name}`} title="Excluir produto" onClick={() => void deleteProduct(product)}><Trash2 size={15} /></Button></div></li>)}</ul> : <p className="text-sm text-muted-foreground">Nenhum produto encontrado.</p>}
           </section>
         </aside>
       </div>
