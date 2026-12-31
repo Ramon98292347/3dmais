@@ -17,10 +17,15 @@ create table if not exists public.nfc_paginas (
   status text not null default 'rascunho' check (status in ('rascunho', 'ativo', 'bloqueado')),
   codigo_edicao_hash text not null,
   pedido_id uuid,
+  midia_privada boolean not null default false,
+  midia_senha_hash text,
   criado_em timestamptz not null default now(),
   atualizado_em timestamptz not null default now(),
   ativado_em timestamptz
 );
+
+alter table public.nfc_paginas add column if not exists midia_privada boolean not null default false;
+alter table public.nfc_paginas add column if not exists midia_senha_hash text;
 
 create table if not exists public.nfc_midias (
   id uuid primary key default gen_random_uuid(),
@@ -167,10 +172,10 @@ $$;
 
 drop function if exists public.nfc_get_editor_page(text, text);
 create or replace function public.nfc_get_editor_page(p_codigo_publico text, p_codigo_edicao text)
-returns table (id uuid, codigo_publico text, produto_slug text, nome_exibicao text, mensagem text, foto_capa_url text, video_url text, status text, pedido_id uuid)
+returns table (id uuid, codigo_publico text, produto_slug text, nome_exibicao text, mensagem text, foto_capa_url text, video_url text, status text, pedido_id uuid, midia_privada boolean)
 language sql stable security definer set search_path = ''
 as $$
-  select p.id, p.codigo_publico, p.produto_slug, p.nome_exibicao, p.mensagem, p.foto_capa_url, p.video_url, p.status, p.pedido_id
+  select p.id, p.codigo_publico, p.produto_slug, p.nome_exibicao, p.mensagem, p.foto_capa_url, p.video_url, p.status, p.pedido_id, p.midia_privada
   from public.nfc_paginas p
   where p.codigo_publico = upper(trim(p_codigo_publico))
     and p.status <> 'bloqueado'
@@ -194,12 +199,12 @@ $$;
 
 drop function if exists public.nfc_get_public_page(text);
 create or replace function public.nfc_get_public_page(p_codigo_publico text)
-returns table (id uuid, codigo_publico text, produto_slug text, nome_exibicao text, mensagem text, foto_capa_url text, video_url text, status text, pedido_id uuid)
+returns table (id uuid, codigo_publico text, produto_slug text, nome_exibicao text, mensagem text, foto_capa_url text, video_url text, status text, pedido_id uuid, midia_privada boolean)
 language plpgsql volatile security definer set search_path = ''
 as $$
 begin
   return query
-    select p.id, p.codigo_publico, p.produto_slug, p.nome_exibicao, p.mensagem, p.foto_capa_url, p.video_url, p.status, p.pedido_id
+    select p.id, p.codigo_publico, p.produto_slug, p.nome_exibicao, p.mensagem, p.foto_capa_url, p.video_url, p.status, p.pedido_id, p.midia_privada
     from public.nfc_paginas p
     where p.codigo_publico = upper(trim(p_codigo_publico)) and p.status = 'ativo'
     limit 1;
@@ -217,7 +222,38 @@ as $$
   select m.id, m.tipo, m.url_s3, m.ordem, m.tamanho_bytes
   from public.nfc_midias m
   join public.nfc_paginas p on p.id = m.pagina_id
-  where p.codigo_publico = upper(trim(p_codigo_publico)) and p.status = 'ativo'
+  where p.codigo_publico = upper(trim(p_codigo_publico)) and p.status = 'ativo' and not p.midia_privada
+  order by m.ordem asc, m.criado_em asc;
+$$;
+
+drop function if exists public.nfc_get_private_media(text, text);
+drop function if exists public.nfc_validate_private_media(text, text);
+create function public.nfc_validate_private_media(p_codigo_publico text, p_senha text)
+returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select exists (
+    select 1 from public.nfc_paginas p
+    where p.codigo_publico = upper(trim(p_codigo_publico))
+      and p.status = 'ativo'
+      and p.midia_privada
+      and p.midia_senha_hash is not null
+      and p.midia_senha_hash = extensions.crypt(trim(p_senha), p.midia_senha_hash)
+  );
+$$;
+
+create function public.nfc_get_private_media(p_codigo_publico text, p_senha text)
+returns table (id uuid, tipo text, url_s3 text, ordem integer, tamanho_bytes bigint)
+language sql stable security definer set search_path = ''
+as $$
+  select m.id, m.tipo, m.url_s3, m.ordem, m.tamanho_bytes
+  from public.nfc_midias m
+  join public.nfc_paginas p on p.id = m.pagina_id
+  where p.codigo_publico = upper(trim(p_codigo_publico))
+    and p.status = 'ativo'
+    and p.midia_privada
+    and p.midia_senha_hash is not null
+    and p.midia_senha_hash = extensions.crypt(trim(p_senha), p.midia_senha_hash)
   order by m.ordem asc, m.criado_em asc;
 $$;
 
@@ -292,14 +328,17 @@ begin
 end;
 $$;
 
-create or replace function public.nfc_update_page(
+drop function if exists public.nfc_update_page(text, text, text, text, text, text, text);
+create function public.nfc_update_page(
   p_codigo_publico text,
   p_codigo_edicao text,
   p_nome_exibicao text,
   p_mensagem text,
   p_foto_capa_url text default null,
   p_video_url text default null,
-  p_status text default 'ativo'
+  p_status text default 'ativo',
+  p_midia_privada boolean default false,
+  p_midia_senha text default null
 )
 returns boolean language plpgsql volatile security definer set search_path = ''
 as $$
@@ -315,11 +354,21 @@ begin
     and p.codigo_edicao_hash = extensions.crypt(trim(p_codigo_edicao), p.codigo_edicao_hash);
   if pagina_id is null then return false; end if;
 
+  if p_midia_privada and nullif(trim(p_midia_senha), '') is null and not exists (select 1 from public.nfc_paginas where id = pagina_id and midia_senha_hash is not null) then
+    raise exception 'A senha da mídia é obrigatória';
+  end if;
+
   update public.nfc_paginas set
     nome_exibicao = left(trim(p_nome_exibicao), 120),
     mensagem = left(p_mensagem, 5000),
     foto_capa_url = nullif(trim(p_foto_capa_url), ''),
     video_url = nullif(trim(p_video_url), ''),
+    midia_privada = p_midia_privada,
+    midia_senha_hash = case
+      when not p_midia_privada then null
+      when nullif(trim(p_midia_senha), '') is not null then extensions.crypt(trim(p_midia_senha), extensions.gen_salt('bf'))
+      else midia_senha_hash
+    end,
     status = p_status,
     atualizado_em = now(),
     ativado_em = case when p_status = 'ativo' and ativado_em is null then now() else ativado_em end
@@ -362,9 +411,9 @@ begin
 end;
 $$;
 
-revoke all on function public.nfc_codigo(integer), public.admin_create_nfc_page(text, text, uuid), public.admin_detach_nfc_page_from_order(uuid), public.nfc_get_editor_page(text, text), public.nfc_update_page(text, text, text, text, text, text, text), public.nfc_reset_edit_code(uuid) from public;
+revoke all on function public.nfc_codigo(integer), public.admin_create_nfc_page(text, text, uuid), public.admin_detach_nfc_page_from_order(uuid), public.nfc_get_editor_page(text, text), public.nfc_update_page(text, text, text, text, text, text, text, boolean, text), public.nfc_reset_edit_code(uuid) from public;
 grant execute on function public.admin_create_nfc_page(text, text, uuid), public.admin_detach_nfc_page_from_order(uuid), public.nfc_reset_edit_code(uuid), public.admin_publish_nfc_page(uuid), public.admin_delete_nfc_page(uuid) to authenticated, service_role;
-grant execute on function public.nfc_get_editor_page(text, text), public.nfc_get_editor_media(text, text), public.nfc_get_public_page(text), public.nfc_get_public_media(text), public.nfc_add_media(text, text, text, text, bigint, integer), public.nfc_update_page(text, text, text, text, text, text, text) to anon, authenticated, service_role;
+grant execute on function public.nfc_get_editor_page(text, text), public.nfc_get_editor_media(text, text), public.nfc_get_public_page(text), public.nfc_get_public_media(text), public.nfc_validate_private_media(text, text), public.nfc_get_private_media(text, text), public.nfc_add_media(text, text, text, text, bigint, integer), public.nfc_update_page(text, text, text, text, text, text, text, boolean, text) to anon, authenticated, service_role;
 grant execute on function public.nfc_delete_media(text, text, uuid), public.nfc_change_edit_code(text, text, text) to anon, authenticated, service_role;
 grant execute on function public.get_public_order_tracking(text) to anon, authenticated, service_role;
 

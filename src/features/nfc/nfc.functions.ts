@@ -16,6 +16,7 @@ export type NfcPage = {
   video_url: string | null;
   status: "rascunho" | "ativo" | "bloqueado";
   pedido_id?: string | null;
+  midia_privada: boolean;
   medias: { id?: string; tipo: "foto" | "video"; url_s3: string; ordem: number; tamanho_bytes?: number | null }[];
 };
 
@@ -33,6 +34,7 @@ const safePage = (page: unknown): NfcPage | null => {
     video_url: typeof value.video_url === "string" ? value.video_url : null,
     status: value.status === "ativo" || value.status === "bloqueado" ? value.status : "rascunho",
     pedido_id: typeof value.pedido_id === "string" ? value.pedido_id : null,
+    midia_privada: value.midia_privada === true,
     medias: Array.isArray(value.medias) ? value.medias.filter((media): media is { id?: string; tipo: "foto" | "video"; url_s3: string; ordem: number; tamanho_bytes?: number | null } => Boolean(media && typeof media === "object" && (((media as Record<string, unknown>).tipo === "foto") || ((media as Record<string, unknown>).tipo === "video")) && typeof (media as Record<string, unknown>).url_s3 === "string")).map((media) => ({ id: typeof (media as Record<string, unknown>).id === "string" ? (media as Record<string, unknown>).id as string : undefined, tipo: media.tipo, url_s3: media.url_s3, ordem: typeof media.ordem === "number" ? media.ordem : 0, tamanho_bytes: typeof (media as Record<string, unknown>).tamanho_bytes === "number" ? (media as Record<string, unknown>).tamanho_bytes as number : null })).sort((a, b) => a.ordem - b.ordem) : [],
   };
 };
@@ -45,7 +47,7 @@ export const getPublicNfcPage = createServerFn({ method: "POST" })
     if (error) throw new Error("Não foi possível carregar esta surpresa.");
     const page = safePage(Array.isArray(rows) ? rows[0] : rows);
     if (!page) return null;
-    const { data: mediaRows } = await database.rpc("nfc_get_public_media", { p_codigo_publico: data.codigo });
+    const { data: mediaRows } = page.midia_privada ? { data: [] } : await database.rpc("nfc_get_public_media", { p_codigo_publico: data.codigo });
     return { ...page, medias: Array.isArray(mediaRows) ? mediaRows : [] };
   });
 
@@ -71,6 +73,8 @@ export const updateNfcPage = createServerFn({ method: "POST" })
     fotoCapaUrl: z.string().url().or(z.literal("")),
     videoUrl: z.string().url().or(z.literal("")),
     status: z.enum(["rascunho", "ativo"]),
+    midiaPrivada: z.boolean(),
+    midiaSenha: z.string().trim().min(6).max(64).or(z.literal("")),
   }).parse(input))
   .handler(async ({ data }) => {
     const database = supabase as any;
@@ -82,9 +86,22 @@ export const updateNfcPage = createServerFn({ method: "POST" })
       p_foto_capa_url: data.fotoCapaUrl || null,
       p_video_url: data.videoUrl || null,
       p_status: data.status,
+      p_midia_privada: data.midiaPrivada,
+      p_midia_senha: data.midiaSenha || null,
     });
     if (error) throw new Error("Não foi possível salvar esta página.");
     return Boolean(updated);
+  });
+
+export const unlockPrivateNfcMedia = createServerFn({ method: "POST" })
+  .validator((input: unknown) => z.object({ codigo: publicCodeSchema, senha: z.string().trim().min(1).max(64) }).parse(input))
+  .handler(async ({ data }) => {
+    const database = supabase as any;
+    const { data: valid, error: validationError } = await database.rpc("nfc_validate_private_media", { p_codigo_publico: data.codigo, p_senha: data.senha });
+    if (validationError || !valid) return null;
+    const { data: mediaRows, error } = await database.rpc("nfc_get_private_media", { p_codigo_publico: data.codigo, p_senha: data.senha });
+    if (error) throw new Error("Não foi possível validar a senha.");
+    return Array.isArray(mediaRows) && mediaRows.length > 0 ? mediaRows : null;
   });
 
 export const createNfcMediaUpload = createServerFn({ method: "POST" })
