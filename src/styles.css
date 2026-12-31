@@ -2223,3 +2223,20 @@ img {
 @media (prefers-reduced-motion: reduce) {
   .product-card:hover, .product-card:hover .product-image > img { transform: none; }
 }
+
+/* Atalhos do dono no mesmo endereço NFC/QR, sem conceder acesso de edição. */
+.nfc-owner-actions{padding:22px 24px;border-top:1px solid #e8eef6;background:#f6f9fe;text-align:left;display:grid;gap:10px}
+.nfc-message-card .nfc-owner-actions{margin:24px -12px -30px;padding:18px;border:1px solid #dce7f4;border-radius:16px}
+.nfc-owner-title,.nfc-settings-section h2{display:flex;align-items:center;gap:8px;color:#071a3a;font-weight:750}
+.nfc-owner-actions p,.nfc-settings-section p{font-size:13px;line-height:1.55;color:#586a85;margin:0}
+.nfc-owner-buttons{display:grid;gap:8px}
+.nfc-owner-buttons a{min-height:46px;white-space:normal;justify-content:flex-start}
+.nfc-settings-section{scroll-margin-top:24px;display:grid;gap:14px;padding:20px;border:1px solid #dce7f4;border-radius:16px;background:#f8fbff}
+.nfc-settings-section h2{font-size:18px;margin:0}
+.nfc-privacy-options{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.nfc-privacy-options label{display:flex;align-items:center;gap:10px;border:1px solid #dce7f4;background:white;padding:13px;border-radius:12px;cursor:pointer}
+.nfc-privacy-options label.selected{border-color:#075dd8;background:#edf5ff;box-shadow:0 0 0 1px #075dd8}
+.nfc-privacy-options label>svg{flex-shrink:0;color:#075dd8}.nfc-privacy-options label input{accent-color:#075dd8}
+.nfc-privacy-options small,.nfc-settings-section label>small{display:block;color:#586a85;font-weight:400;font-size:11px;line-height:1.4;margin-top:4px}
+.nfc-upload-label{border:1px dashed #075dd8;background:#fff;padding:15px;border-radius:12px}
+@media(max-width:480px){.nfc-privacy-options{grid-template-columns:1fr}.nfc-settings-section{padding:15px}}
