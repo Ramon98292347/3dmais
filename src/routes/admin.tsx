@@ -75,6 +75,24 @@ type OrderRow = {
   notes: string;
   subtotal: number | string;
 };
+
+const orderStatusLabels: Record<OrderRow["status"], string> = {
+  received: "Pedido recebido",
+  processing: "Em produção",
+  ready: "Pedido pronto",
+  shipped: "Pedido enviado",
+  completed: "Pedido concluído",
+  cancelled: "Pedido cancelado",
+};
+
+const orderStatusClasses: Record<OrderRow["status"], string> = {
+  received: "bg-slate-100 text-slate-700",
+  processing: "bg-blue-100 text-blue-700",
+  ready: "bg-emerald-100 text-emerald-700",
+  shipped: "bg-violet-100 text-violet-700",
+  completed: "bg-emerald-100 text-emerald-700",
+  cancelled: "bg-red-100 text-red-700",
+};
 type InventoryMovementRow = {
   id: string;
   product_id: string;
@@ -880,8 +898,8 @@ function AdminPage() {
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
                   <strong className="text-lg text-primary">{money(Number(order.subtotal))}</strong>
-                  <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${order.payment_status === "approved" ? "bg-emerald-100 text-emerald-700" : order.payment_status === "rejected" ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-700"}`}>
-                    {order.payment_status === "approved" ? "Pagamento aprovado" : order.payment_status === "rejected" ? "Pagamento recusado" : "Pagamento pendente"}
+                  <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${orderStatusClasses[order.status ?? "received"]}`}>
+                    {orderStatusLabels[order.status ?? "received"]}
                   </span>
                   <select aria-label={`Status do pedido ${order.order_id.slice(0, 8)}`} className="h-9 rounded-md border border-input bg-background px-2 text-sm" value={order.status ?? "received"} onChange={(event) => void updateOrderStatus(order.order_id, event.target.value as OrderRow["status"])}>
                     {(order.status === "received"
