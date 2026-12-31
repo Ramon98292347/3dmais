@@ -15,6 +15,7 @@ export type NfcPage = {
   foto_capa_url: string | null;
   video_url: string | null;
   status: "rascunho" | "ativo" | "bloqueado";
+  pedido_id?: string | null;
   medias: { id?: string; tipo: "foto" | "video"; url_s3: string; ordem: number; tamanho_bytes?: number | null }[];
 };
 
@@ -31,6 +32,7 @@ const safePage = (page: unknown): NfcPage | null => {
     foto_capa_url: typeof value.foto_capa_url === "string" ? value.foto_capa_url : null,
     video_url: typeof value.video_url === "string" ? value.video_url : null,
     status: value.status === "ativo" || value.status === "bloqueado" ? value.status : "rascunho",
+    pedido_id: typeof value.pedido_id === "string" ? value.pedido_id : null,
     medias: Array.isArray(value.medias) ? value.medias.filter((media): media is { id?: string; tipo: "foto" | "video"; url_s3: string; ordem: number; tamanho_bytes?: number | null } => Boolean(media && typeof media === "object" && (((media as Record<string, unknown>).tipo === "foto") || ((media as Record<string, unknown>).tipo === "video")) && typeof (media as Record<string, unknown>).url_s3 === "string")).map((media) => ({ id: typeof (media as Record<string, unknown>).id === "string" ? (media as Record<string, unknown>).id as string : undefined, tipo: media.tipo, url_s3: media.url_s3, ordem: typeof media.ordem === "number" ? media.ordem : 0, tamanho_bytes: typeof (media as Record<string, unknown>).tamanho_bytes === "number" ? (media as Record<string, unknown>).tamanho_bytes as number : null })).sort((a, b) => a.ordem - b.ordem) : [],
   };
 };

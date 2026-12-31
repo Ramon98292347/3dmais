@@ -85,6 +85,7 @@ declare
   novo_codigo text;
   novo_edicao text;
   nova_pagina uuid;
+  pedido_tracking_code text;
 begin
   if not public.is_catalog_admin() then
     raise exception 'Administrator access required';
@@ -94,11 +95,16 @@ begin
     raise exception 'This order already has an NFC page';
   end if;
 
+  if p_pedido_id is not null then
+    select tracking_code into pedido_tracking_code from public.catalog_orders where order_id = p_pedido_id;
+    if pedido_tracking_code is null then raise exception 'Order not found'; end if;
+  end if;
+
   loop
     novo_codigo := public.nfc_codigo(8);
     exit when not exists (select 1 from public.nfc_paginas where nfc_paginas.codigo_publico = novo_codigo);
   end loop;
-  novo_edicao := public.nfc_codigo(12);
+  novo_edicao := coalesce('#' || pedido_tracking_code, public.nfc_codigo(12));
 
   insert into public.nfc_paginas (codigo_publico, produto_slug, nome_exibicao, status, ativado_em, codigo_edicao_hash, pedido_id)
   values (novo_codigo, nullif(trim(p_produto_slug), ''), coalesce(nullif(trim(p_nome_exibicao), ''), 'Minha surpresa'), 'ativo', now(), extensions.crypt(novo_edicao, extensions.gen_salt('bf')), p_pedido_id)
@@ -120,6 +126,12 @@ begin
   return found;
 end;
 $$;
+
+update public.nfc_paginas p
+set codigo_edicao_hash = extensions.crypt('#' || o.tracking_code, extensions.gen_salt('bf')), atualizado_em = now()
+from public.catalog_orders o
+where p.pedido_id = o.order_id
+  and o.tracking_code is not null;
 
 drop function if exists public.get_public_order_tracking(text);
 create or replace function public.get_public_order_tracking(p_tracking_code text)
@@ -155,7 +167,7 @@ $$;
 
 drop function if exists public.nfc_get_editor_page(text, text);
 create or replace function public.nfc_get_editor_page(p_codigo_publico text, p_codigo_edicao text)
-returns table (id uuid, codigo_publico text, produto_slug text, nome_exibicao text, mensagem text, foto_capa_url text, video_url text, status text)
+returns table (id uuid, codigo_publico text, produto_slug text, nome_exibicao text, mensagem text, foto_capa_url text, video_url text, status text, pedido_id uuid)
 language sql stable security definer set search_path = ''
 as $$
   select p.id, p.codigo_publico, p.produto_slug, p.nome_exibicao, p.mensagem, p.foto_capa_url, p.video_url, p.status
@@ -187,7 +199,7 @@ language plpgsql volatile security definer set search_path = ''
 as $$
 begin
   return query
-    select p.id, p.codigo_publico, p.produto_slug, p.nome_exibicao, p.mensagem, p.foto_capa_url, p.video_url, p.status
+    select p.id, p.codigo_publico, p.produto_slug, p.nome_exibicao, p.mensagem, p.foto_capa_url, p.video_url, p.status, p.pedido_id
     from public.nfc_paginas p
     where p.codigo_publico = upper(trim(p_codigo_publico)) and p.status = 'ativo'
     limit 1;
@@ -275,6 +287,9 @@ begin
   where p.codigo_publico = upper(trim(p_codigo_publico)) and p.status <> 'bloqueado'
     and p.codigo_edicao_hash = extensions.crypt(trim(p_codigo_edicao), p.codigo_edicao_hash);
   if pagina_id is null then return false; end if;
+  if exists (select 1 from public.nfc_paginas where id = pagina_id and pedido_id is not null) then
+    raise exception 'The NFC password is the order number and cannot be changed';
+  end if;
   update public.nfc_paginas set codigo_edicao_hash = extensions.crypt(trim(p_novo_codigo), extensions.gen_salt('bf')), atualizado_em = now() where id = pagina_id;
   return true;
 end;
