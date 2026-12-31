@@ -11,11 +11,11 @@ export const Route = createFileRoute("/p/$codigo")({
 
 function PublicNfcPage() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  if (pathname.endsWith("/editar")) return <Outlet />;
   const page = Route.useLoaderData();
   const photos = page?.medias.filter((media) => media.tipo === "foto") ?? [];
   const [photoIndex, setPhotoIndex] = useState(0);
   useEffect(() => { if (photos.length < 2) return; const timer = window.setInterval(() => setPhotoIndex((current) => (current + 1) % photos.length), 10_000); return () => window.clearInterval(timer); }, [photos.length]);
+  if (pathname.endsWith("/editar")) return <Outlet />;
   if (!page) return <NfcMessage codigo={Route.useParams().codigo} title="Página ainda não publicada" text="Esta página existe, mas ainda não foi publicada. Informe o código de edição para adicionar fotos, vídeos e publicar." />;
   return (
     <main className="nfc-public-page">
