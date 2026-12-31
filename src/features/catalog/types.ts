@@ -19,6 +19,7 @@ export interface ProductVariant {
   color?: string;
   price: number;
   compareAtPrice?: number;
+  pixBulkEligible?: boolean;
   shopeeId?: string;
   shopeeUrl?: string;
 }
@@ -31,6 +32,7 @@ export interface Product {
   category: ProductCategory;
   price: number;
   compareAtPrice?: number;
+  pixBulkEligible?: boolean;
   isActive: boolean;
   isFeatured: boolean;
   badge?: string;
@@ -52,7 +54,7 @@ export interface CartItem {
   product: Product;
   quantity: number;
   selectedOptions: Record<string, string>;
-  variantId?: string;
+  variantId?: string | undefined;
 }
 export interface CustomerData {
   name: string;
@@ -69,6 +71,7 @@ export interface OrderPayload {
   customer: CustomerData;
   items: {
     productId: string;
+    variantId?: string | undefined;
     name: string;
     quantity: number;
     unitPrice: number;

@@ -1,8 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { supabase } from "@/integrations/supabase/client";
 
-const database = supabase as unknown as SupabaseClient;
 const orderNotificationUrl = "https://n8n-n8n.ynlng8.easypanel.host/webhook/3dmais";
 
 export const Route = createFileRoute("/api/mercado-pago/webhook")({
@@ -33,6 +31,13 @@ export const Route = createFileRoute("/api/mercado-pago/webhook")({
           if (!/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(reference)) {
             console.error("Mercado Pago: referência do pedido inválida", reference);
             return new Response(null, { status: 422 });
+          }
+          const {supabaseAdmin} = await import("@/integrations/supabase/client.server");
+          const database=supabaseAdmin as unknown as SupabaseClient;
+          const orderMethod=await database.from("catalog_orders").select("checkout_method").eq("order_id",reference).maybeSingle();
+          if (orderMethod.error || !orderMethod.data) return new Response(null,{status:502});
+          if (orderMethod.data.checkout_method === "pix" && payment.payment_method_id !== "pix") {
+            return new Response(null,{status:422});
           }
           const { data: order, error: paymentError } = await database.rpc("record_catalog_payment", {
             p_order_id: reference,

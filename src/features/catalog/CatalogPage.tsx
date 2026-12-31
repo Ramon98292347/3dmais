@@ -23,6 +23,8 @@ import {
   ChevronLeft,
   ChevronRight as ChevronRightIcon,
   Tag,
+  Gift,
+  Smartphone,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import hero from "@/assets/catalog-hero.jpg";
@@ -194,6 +196,16 @@ export function CatalogPage({
   useEffect(() => {
     setPage((current) => Math.min(current, pageCount));
   }, [pageCount]);
+  const scrollToProducts = () => {
+    document.getElementById("produtos")?.scrollIntoView({ behavior: "smooth" });
+  };
+  const findProfession = () => {
+    const professionCategory = categories.find((name) => /porta[ -]?canetas?/i.test(name));
+    setCategory(professionCategory ?? "Todos");
+    setQuery(professionCategory ? "" : "porta-caneta");
+    setPrice("all");
+    scrollToProducts();
+  };
   const reset = () => {
     setQuery("");
     setCategory("Todos");
@@ -259,8 +271,8 @@ export function CatalogPage({
         <h4>Do seu jeito.</h4>
         <p>Peças que levam a sua personalidade em cada detalhe.</p>
         <Button variant="link" asChild>
-          <Link to="/catalogo/$slug" params={{ slug: "chaveiro-personalizado" }}>
-            Ver personalizáveis <ArrowRight />
+          <Link to="/contato">
+            Fale sobre sua ideia <ArrowRight />
           </Link>
         </Button>
       </div>
@@ -285,29 +297,27 @@ export function CatalogPage({
             />
             <div className="container hero-inner">
               <span className="eyebrow">
-                <span /> TECNOLOGIA QUE DÁ FORMA À CRIATIVIDADE
+                <span /> RF TECNOLOGIA &amp; CRIAR3D
               </span>
               <h1>
-                Ideias que ganham forma.
+                Mais que um presente.
                 <br />
-                <span>Produtos que inspiram.</span>
+                <span>Uma história em cada detalhe.</span>
               </h1>
               <p>
-                Produtos personalizados e impressão 3D.
-                <br />
-                Criados com tecnologia, feitos com cuidado.
+                Da profissão que inspira à lembrança que emociona. Descubra peças em impressão 3D
+                e produtos personalizados para valorizar o que torna cada pessoa única.
               </p>
-              <Button
-                variant="hero"
-                size="lg"
-                onClick={() =>
-                  document.getElementById("produtos")?.scrollIntoView({ behavior: "smooth" })
-                }
-              >
-                Explorar produtos <ArrowDown />
-              </Button>
+              <div className="hero-actions">
+                <Button variant="hero" size="lg" onClick={findProfession}>
+                  Encontrar minha profissão <ArrowDown />
+                </Button>
+                <Button className="hero-secondary" variant="outline" size="lg" onClick={() => { reset(); scrollToProducts(); }}>
+                  Ver todo o catálogo <ArrowRight />
+                </Button>
+              </div>
               <span className="hero-signature">
-                CRIAR3D.01 <i /> RF TECNOLOGIA
+                INOVAÇÃO <i /> AUTOMAÇÃO <i /> CONFIANÇA
               </span>
             </div>
           </section>
@@ -333,6 +343,26 @@ export function CatalogPage({
               </span>
             </div>
           </div>
+          <section className="container rf-discovery" aria-label="Encontre o presente certo">
+            <article>
+              <div className="rf-discovery-icon"><Gift size={24} /></div>
+              <div>
+                <span className="section-eyebrow">PRESENTES PERSONALIZADOS</span>
+                <h2>Valorize uma conquista.</h2>
+                <p>Explore porta-canetas por profissão e confira as opções de personalização de cada modelo.</p>
+                <Button variant="link" onClick={findProfession}>Explorar porta-canetas <ArrowRight /></Button>
+              </div>
+            </article>
+            <article className="rf-discovery-nfc">
+              <div className="rf-discovery-icon"><Smartphone size={24} /></div>
+              <div>
+                <span className="section-eyebrow">TECNOLOGIA COM SIGNIFICADO</span>
+                <h2>Um toque, uma lembrança.</h2>
+                <p>Nos modelos compatíveis com NFC e QR Code, sua peça pode abrir uma experiência digital personalizada.</p>
+                <Button variant="link" asChild><Link to="/nfc">Já tenho uma peça NFC <ArrowRight /></Link></Button>
+              </div>
+            </article>
+          </section>
           <HighlightsCarousel products={products} />
         </>
       ) : (
@@ -359,14 +389,14 @@ export function CatalogPage({
             <span className="section-eyebrow">CRIATIVIDADE EM CADA CAMADA</span>
             <h2>{categoryView ? "Explore nossos produtos" : "Encontre sua próxima ideia"}</h2>
           </div>
-          <span className="demo-note">Catálogo atualizado</span>
+          <span className="demo-note">Escolha, personalize e presenteie</span>
         </div>
         <div className="search-toolbar">
           <div className="search-box">
             <Search size={20} />
             <input
               aria-label="Buscar produtos"
-              placeholder="O que você está procurando?"
+              placeholder="Busque uma profissão, produto ou presente..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />

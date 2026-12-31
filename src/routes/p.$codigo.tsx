@@ -1,35 +1,35 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { Heart, LockKeyhole, Pencil, Sparkles } from "lucide-react";
-import { getPublicNfcPage } from "@/features/nfc/nfc.functions";
+import { getPublicNfcPage, type NfcPublicResult } from "@/features/nfc/nfc.functions";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 export const Route = createFileRoute("/p/$codigo")({
-  loader: ({ params }) => getPublicNfcPage({ data: { codigo: params.codigo } }),
-  head: () => ({ meta: [{ title: "Uma surpresa para você | RF Tecnologia" }, { name: "robots", content: "noindex,nofollow" }] }),
-  component: PublicNfcPage,
+  loader: ({params})=>getPublicNfcPage({data:{codigo:params.codigo}}),
+  head:()=>({meta:[{title:"Uma surpresa para você | RF Tecnologia"},{name:"robots",content:"noindex,nofollow,noarchive"},{name:"referrer",content:"no-referrer"}]}),
+  component:PublicNfcLayout,
 });
-
-function PublicNfcPage() {
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
-  if (pathname.endsWith("/editar")) return <Outlet />;
-  const page = Route.useLoaderData();
-  const photos = page?.medias.filter((media) => media.tipo === "foto") ?? [];
-  const [photoIndex, setPhotoIndex] = useState(0);
-  useEffect(() => { if (photos.length < 2) return; const timer = window.setInterval(() => setPhotoIndex((current) => (current + 1) % photos.length), 10_000); return () => window.clearInterval(timer); }, [photos.length]);
-  if (!page) return <NfcMessage codigo={Route.useParams().codigo} title="Página ainda não publicada" text="Esta página existe, mas ainda não foi publicada. Informe o código de edição para adicionar fotos, vídeos e publicar." />;
-  return (
-    <main className="nfc-public-page">
-      <div className="nfc-public-glow" />
-      <section className="nfc-public-card">
-        <div className="nfc-brand-mark"><Sparkles size={16} /> RF Tecnologia</div>
-        {page.video_url ? <video className="nfc-video nfc-cover" src={page.video_url} controls playsInline preload="metadata" /> : photos.length ? <div className="nfc-slideshow"><img className="nfc-cover" src={photos[photoIndex]?.url_s3 ?? page.foto_capa_url ?? ""} alt={`Imagem da surpresa ${photoIndex + 1}`} /><span>{photoIndex + 1} / {photos.length}</span></div> : page.foto_capa_url ? <img className="nfc-cover" src={page.foto_capa_url} alt="Imagem da surpresa" /> : <div className="nfc-cover nfc-cover-empty"><Heart size={38} /><span>Uma surpresa foi preparada para você</span></div>}
-        <div className="nfc-public-copy"><p className="nfc-eyebrow">Uma mensagem especial</p><h1>{page.nome_exibicao}</h1><p className="nfc-message">{page.mensagem || "Esta página foi criada com carinho especialmente para você."}</p></div>
-        <div className="nfc-public-footer"><span><Sparkles size={14} /> Feito com carinho</span><Link to="/p/$codigo/editar" params={{ codigo: page.codigo_publico }}><Pencil size={14} /> Editar conteúdo</Link></div>
-      </section>
-    </main>
-  );
+function PublicNfcLayout(){
+ const pathname=useRouterState({select:s=>s.location.pathname});
+ return pathname.endsWith("/editar")?<Outlet/>:<PublicNfcPage/>;
 }
-
-function NfcMessage({ codigo, title, text }: { codigo: string; title: string; text: string }) {
-  return <main className="nfc-public-page"><div className="nfc-public-card nfc-message-card"><LockKeyhole size={34} /><h1>{title}</h1><p>{text}</p><Link className="nfc-back-link" to="/p/$codigo/editar" params={{ codigo }}>Informar código de edição</Link><Link className="nfc-back-link" to="/catalogo">Voltar ao catálogo</Link></div></main>;
+function PublicNfcPage(){
+ const {codigo}=Route.useParams();
+ const initial=Route.useLoaderData();
+ const [unlocked,setUnlocked]=useState<NfcPublicResult|null>(null),[senha,setSenha]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const current=unlocked??initial;
+ async function open(event:React.FormEvent){event.preventDefault();setBusy(true);setError("");try{const result=await getPublicNfcPage({data:{codigo,senha}});if(result.estado!=="publicado")setError("Senha incorreta ou acesso temporariamente limitado.");else{setUnlocked(result);setSenha("");}}catch{setError("Não foi possível abrir a homenagem agora.");}finally{setBusy(false)}}
+ const edit=<Link className="nfc-back-link" to="/p/$codigo/editar" params={{codigo}}><Pencil size={14}/> Área do proprietário</Link>;
+ if(current.estado==="nao_encontrado")return <main className="nfc-public-page"><section className="nfc-public-card nfc-message-card"><Heart size={34}/><h1>Link não encontrado</h1><p>Confira o endereço da sua peça.</p></section></main>;
+ if(current.estado==="ativar"||current.estado==="rascunho")return <main className="nfc-public-page"><section className="nfc-public-card nfc-message-card"><Sparkles size={34}/><h1>{current.estado==="ativar"?"Ativar minha peça":"Uma homenagem está sendo preparada"}</h1><p>{current.estado==="ativar"?"Use o código recebido na compra para cadastrar sua página. O NFC e o QR Code apontam para este mesmo endereço.":"O proprietário ainda não publicou o conteúdo."}</p><Button asChild><Link to="/p/$codigo/editar" params={{codigo}}>{current.estado==="ativar"?"Ativar e personalizar":"Entrar para editar"}</Link></Button></section></main>;
+ if(current.estado==="privado")return <main className="nfc-public-page"><section className="nfc-public-card nfc-message-card"><LockKeyhole size={34}/><h1>Homenagem privada</h1><p>Digite a senha de visualização compartilhada pelo proprietário.</p><form onSubmit={open} className="nfc-form"><Input type="password" autoComplete="off" required aria-label="Senha de visualização" value={senha} onChange={e=>setSenha(e.target.value)}/><Button disabled={busy} type="submit">{busy?"Verificando…":"Abrir homenagem"}</Button></form>{error&&<p role="alert" className="nfc-error">{error}</p>}{edit}</section></main>;
+ if(current.estado!=='publicado') return null;
+ const page=current.pagina;
+ const media=page.medias;
+ return <main className="nfc-public-page"><div className="nfc-public-glow"/><section className="nfc-public-card"><div className="nfc-brand-mark"><Sparkles size={16}/> RF Tecnologia</div>
+ {page.video_url?<video className="nfc-video nfc-cover" src={page.video_url} controls playsInline preload="metadata"/>:page.foto_capa_url?<img className="nfc-cover" src={page.foto_capa_url} alt="Imagem da homenagem"/>:media.length===0?<div className="nfc-cover nfc-cover-empty"><Heart size={38}/><span>Uma lembrança especial</span></div>:null}
+ <div className="nfc-public-copy"><p className="nfc-eyebrow">Uma mensagem especial</p><h1>{page.nome_exibicao}</h1><p className="nfc-message whitespace-pre-wrap">{page.mensagem}</p>{page.dados&&<p className="nfc-message whitespace-pre-wrap">{page.dados}</p>}</div>
+ <div className="grid gap-3 p-4">{media.map(m=>m.tipo==="foto"?<img key={m.id} className="w-full rounded-xl object-contain" src={m.url_s3} alt="Foto da homenagem" loading="lazy"/>:<video key={m.id} className="w-full rounded-xl" src={m.url_s3} controls playsInline preload="metadata"/>)}</div>
+ <div className="nfc-public-footer"><span><Sparkles size={14}/> Feito com carinho</span>{edit}{page.privacidade==="privado"&&<Button variant="ghost" onClick={()=>setUnlocked(null)}>Fechar homenagem</Button>}</div></section></main>;
 }

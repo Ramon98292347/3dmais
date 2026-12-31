@@ -1,6 +1,7 @@
 import type { CartItem, CustomerData, OrderPayload } from "../catalog/types";
-import { cartTotal, variantLabel } from "../cart/cartLogic";
-import { createMercadoPagoPreference, submitOrderToWebhook } from "./checkout.functions";
+import { variantLabel } from "../cart/cartLogic";
+import { createMercadoPagoPreference } from "./checkout.functions";
+import { cartQuote, type CheckoutMethod } from "./pricing";
 
 export { createMercadoPagoPreference } from "./checkout.functions";
 
@@ -14,7 +15,7 @@ export async function lookupPostalCode(cep: string, signal?: AbortSignal): Promi
   const digits = cep.replace(/\D/g, "");
   if (digits.length !== 8) throw new Error("invalid_cep");
 
-  const response = await fetch(`https://viacep.com.br/ws/${digits}/json/`, { signal });
+  const response = await fetch(`https://viacep.com.br/ws/${digits}/json/`, { ...(signal ? {signal} : {}) });
   if (!response.ok) throw new Error("postal_lookup_failed");
 
   const data = (await response.json()) as {
@@ -47,16 +48,19 @@ export function createOrderPayload(
   items: CartItem[],
   notes: string,
   orderId: string = crypto.randomUUID(),
+  method: CheckoutMethod = "checkout_pro",
 ): OrderPayload {
+  const quote = cartQuote(items, method);
   return {
     orderId,
     customer,
-    items: items.map((item) => ({
+    items: items.map((item, index) => ({
       productId: item.product.id,
+      ...(item.variantId ? { variantId: item.variantId } : {}),
       name: item.product.name,
       quantity: item.quantity,
-      unitPrice: item.product.price,
-      subtotal: item.quantity * item.product.price,
+      unitPrice: quote.lines[index]!.unitPrice,
+      subtotal: quote.lines[index]!.subtotal,
       selectedOptions: Object.fromEntries(
         Object.entries(item.selectedOptions).map(([optionId, value]) => [
           item.product.options.find((option) => option.id === optionId)?.label ?? optionId,
@@ -65,11 +69,11 @@ export function createOrderPayload(
       ),
     })),
     notes,
-    subtotal: cartTotal(items),
+    subtotal: quote.subtotal,
     createdAt: new Date().toISOString(),
   };
 }
 export interface CheckoutSource {
-  submitOrder: typeof submitOrderToWebhook;
+  createPayment: typeof createMercadoPagoPreference;
 }
-export const checkoutService: CheckoutSource = { submitOrder: submitOrderToWebhook };
+export const checkoutService: CheckoutSource = { createPayment: createMercadoPagoPreference };

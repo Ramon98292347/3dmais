@@ -32,6 +32,7 @@ type ProductRow = {
   description: string;
   price: number | string;
   compare_at_price: number | string | null;
+  pix_bulk_eligible?: boolean;
   is_active: boolean;
   track_stock: boolean;
   stock_quantity: number;
@@ -98,10 +99,13 @@ type OptionDraft = {
   required: boolean;
 };
 type VariantDraft = {
+  id?: string;
+  isActive: boolean;
   name: string;
   color: string;
   price: string;
   compareAtPrice: string;
+  pixBulkEligible: boolean;
   shopeeId: string;
   shopeeUrl: string;
 };
@@ -113,6 +117,7 @@ type ProductDraft = {
   description: string;
   price: string;
   compareAtPrice: string;
+  pixBulkEligible: boolean;
   promotionActive: boolean;
   badge: string;
   material: string;
@@ -136,6 +141,7 @@ const emptyProduct: ProductDraft = {
   description: "",
   price: "",
   compareAtPrice: "",
+  pixBulkEligible: false,
   promotionActive: false,
   badge: "",
   material: "",
@@ -202,6 +208,7 @@ function AdminPage() {
   const [optionDrafts, setOptionDrafts] = useState<OptionDraft[]>([]);
   const [variantDrafts, setVariantDrafts] = useState<VariantDraft[]>([]);
   const [loadingOptions, setLoadingOptions] = useState(false);
+  const [optionsLoadFailed, setOptionsLoadFailed] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [categoryName, setCategoryName] = useState("");
@@ -406,6 +413,7 @@ function AdminPage() {
   }
 
   function editProduct(product: ProductRow) {
+    setOptionsLoadFailed(false);
     setLoadingOptions(true);
     setEditingId(product.id);
     setDraft({
@@ -415,6 +423,7 @@ function AdminPage() {
       shortDescription: product.short_description,
       description: product.description,
       price: String(product.price),
+      pixBulkEligible: product.pix_bulk_eligible === true,
       compareAtPrice: product.compare_at_price == null ? "" : String(product.compare_at_price),
       promotionActive: Number(product.compare_at_price) > Number(product.price),
       badge: product.badge ?? "",
@@ -441,6 +450,7 @@ function AdminPage() {
       .then(({ data, error }) => {
         if (error) {
           setPageError(error.message);
+          setOptionsLoadFailed(true);
           setLoadingOptions(false);
           return;
         }
@@ -453,16 +463,20 @@ function AdminPage() {
             required: option.is_required,
           })),
         );
-        void database
+        void Promise.resolve(database
           .from("product_variants")
-          .select("name,color,price,compare_at_price,shopee_id,shopee_url")
+          .select("id,name,color,price,compare_at_price,shopee_id,shopee_url,pix_bulk_eligible,is_active")
           .eq("product_id", product.id)
-          .order("sort_order")
-          .then(({ data }) => {
+          .order("sort_order"))
+          .then(({ data, error }) => {
+            if (error) {setPageError("Não foi possível carregar as variações. Reabra o produto antes de salvar."); setOptionsLoadFailed(true); return;}
             setVariantDrafts((data ?? []).map((variant) => ({
+              id: variant.id,
+              isActive: variant.is_active === true,
               name: variant.name,
               color: variant.color ?? "",
               price: String(variant.price),
+              pixBulkEligible: variant.pix_bulk_eligible === true,
               compareAtPrice: variant.compare_at_price == null ? "" : String(variant.compare_at_price),
               shopeeId: variant.shopee_id ?? "",
               shopeeUrl: variant.shopee_url ?? "",
@@ -474,6 +488,7 @@ function AdminPage() {
   }
 
   function resetProductForm() {
+    setOptionsLoadFailed(false);
     setEditingId(null);
     setDraft({ ...emptyProduct, categoryId: categories[0]?.id ?? "" });
     setOptionDrafts([]);
@@ -483,9 +498,15 @@ function AdminPage() {
 
   async function saveProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (loadingOptions || optionsLoadFailed) return;
     setBusy(true);
     setPageError("");
     setNotice("");
+    if ((!variantDrafts.length && draft.pixBulkEligible && Number(draft.price) < 65) || variantDrafts.some(v => v.pixBulkEligible && Number(v.price) < 65)) {
+      setPageError("A promoção de R$ 65 não pode aumentar o preço normal.");
+      setBusy(false);
+      return;
+    }
     const invalidFile = files.find(
       (file) => !["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024,
     );
@@ -531,6 +552,7 @@ function AdminPage() {
       short_description: draft.shortDescription.trim(),
       description: draft.description.trim(),
       price: Number(draft.price),
+      pix_bulk_eligible: variantDrafts.length === 0 && draft.pixBulkEligible,
       compare_at_price: draft.promotionActive && draft.compareAtPrice ? Number(draft.compareAtPrice) : null,
       is_active: draft.active,
       track_stock: draft.trackStock,
@@ -604,23 +626,31 @@ function AdminPage() {
         const { error } = await database.from("product_options").insert(options);
         if (error) throw error;
       }
-      const { error: clearVariantsError } = await database.from("product_variants").delete().eq("product_id", productId);
-      if (clearVariantsError && !clearVariantsError.message.includes("does not exist")) throw clearVariantsError;
+      const existingVariants = await database.from("product_variants").select("id").eq("product_id", productId);
+      if (existingVariants.error) throw existingVariants.error;
       const variants = variantDrafts
         .filter((variant) => variant.name.trim() && Number(variant.price) >= 0)
         .map((variant, index) => ({
+          id: variant.id ?? crypto.randomUUID(),
           product_id: productId,
+          is_active: variant.isActive,
           name: variant.name.trim(),
           color: variant.color.trim() || null,
           price: Number(variant.price),
+          pix_bulk_eligible: variant.pixBulkEligible,
           compare_at_price: variant.compareAtPrice.trim() ? Number(variant.compareAtPrice) : null,
           shopee_id: variant.shopeeId.trim() || null,
           shopee_url: variant.shopeeUrl.trim() || null,
           sort_order: index,
         }));
       if (variants.length) {
-        const { error } = await database.from("product_variants").insert(variants);
+        const { error } = await database.from("product_variants").upsert(variants, {onConflict:"id"});
         if (error && !error.message.includes("does not exist")) throw error;
+      }
+      const removedVariantIds = (existingVariants.data ?? []).map(row=>row.id).filter(id=>!variants.some(v=>v.id===id));
+      if (removedVariantIds.length) {
+        const deleted = await database.from("product_variants").delete().eq("product_id", productId).in("id", removedVariantIds);
+        if (deleted.error) throw deleted.error;
       }
       const { error: stockError } = await database.rpc("adjust_catalog_stock", {
         p_product_id: productId,
@@ -843,6 +873,17 @@ function AdminPage() {
                   <Button className="mt-2" size="sm" variant="outline" asChild>
                     <a href={customerWhatsAppUrl(order.customer.whatsapp, order.customer.name, order.order_id)} target="_blank" rel="noreferrer">Chamar cliente no WhatsApp</a>
                   </Button>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <Button size="sm" variant="outline" onClick={async () => {
+                      if (!window.confirm("Gerar um novo link de acompanhamento? Se já havia um, o anterior será invalidado.")) return;
+                      const { data, error } = await database.rpc("admin_issue_order_tracking", { p_order_id: order.order_id });
+                      if (error || !data) { window.alert("Não foi possível gerar o link. Confira nfc-v2.sql."); return; }
+                      const url = window.location.origin + "/acompanhar#" + data;
+                      try { await navigator.clipboard.writeText(url); window.alert("Link de acompanhamento copiado. Envie somente ao cliente."); }
+                      catch { window.prompt("Copie o link de acompanhamento:", url); }
+                    }}>Copiar link de acompanhamento</Button>
+                    <Button size="sm" variant="outline" asChild><Link to="/admin/nfc" search={{ pedido: order.order_id }}>Gerar NFC para este pedido</Link></Button>
+                  </div>
                 </div>
                 <div className="space-y-2 text-sm">
                   <h4 className="font-semibold">Itens do pedido</h4>
@@ -1014,8 +1055,10 @@ function AdminPage() {
             <div className="rounded-xl border p-4">
               <div className="mb-3 flex items-center justify-between gap-2">
                 <div><h3 className="font-medium">Variações e cores</h3><p className="text-xs text-muted-foreground">Cada variação pode ter preço e link próprio da Shopee.</p></div>
-                <Button type="button" variant="outline" size="sm" onClick={() => setVariantDrafts([...variantDrafts, { name: "", color: "", price: draft.price, compareAtPrice: "", shopeeId: "", shopeeUrl: "" }])}><Plus size={15} /> Adicionar</Button>
+                <Button type="button" variant="outline" size="sm" onClick={() => setVariantDrafts([...variantDrafts, { name: "", color: "", price: draft.price, compareAtPrice: "", pixBulkEligible: false, isActive: true, shopeeId: "", shopeeUrl: "" }])}><Plus size={15} /> Adicionar</Button>
               </div>
+              <p className="mb-3 text-sm text-muted-foreground">Promoção Pix: marque apenas porta-canetas tradicionais avulsos, sem caixa, NFC, luxo, tático, militar ou uniforme personalizado. O preço normal não muda.</p>
+              {variantDrafts.length === 0 && <label className="mb-3 flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.pixBulkEligible} onChange={(event) => setDraft({...draft, pixBulkEligible: event.target.checked})} /> Produto participa da promoção Pix de 3+ peças (R$ 65 cada)</label>}
               <div className="space-y-3">
                 {variantDrafts.map((variant, index) => (
                   <div className="grid gap-3 rounded-lg bg-muted/50 p-3 sm:grid-cols-2" key={`${index}-${variant.name}`}>
@@ -1025,6 +1068,7 @@ function AdminPage() {
                     <Input type="number" min="0" step="0.01" placeholder="Preço anterior (opcional)" value={variant.compareAtPrice} onChange={(event) => setVariantDrafts(variantDrafts.map((item, i) => i === index ? { ...item, compareAtPrice: event.target.value } : item))} />
                     <Input placeholder="ID da Shopee (opcional)" value={variant.shopeeId} onChange={(event) => setVariantDrafts(variantDrafts.map((item, i) => i === index ? { ...item, shopeeId: event.target.value } : item))} />
                     <Input className="sm:col-span-2" placeholder="Link da Shopee desta variação" value={variant.shopeeUrl} onChange={(event) => setVariantDrafts(variantDrafts.map((item, i) => i === index ? { ...item, shopeeUrl: event.target.value } : item))} />
+                    <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={variant.pixBulkEligible} onChange={(event) => setVariantDrafts(variantDrafts.map((item, i) => i === index ? {...item, pixBulkEligible: event.target.checked} : item))} /> Variação participa da promoção Pix</label>
                     <Button className="justify-self-end" type="button" size="icon" variant="ghost" aria-label="Remover variação" onClick={() => setVariantDrafts(variantDrafts.filter((_, i) => i !== index))}><Trash2 size={16} /></Button>
                   </div>
                 ))}
@@ -1056,7 +1100,7 @@ function AdminPage() {
               <label className="flex items-center gap-2"><input type="checkbox" checked={draft.active} onChange={(event) => setDraft({ ...draft, active: event.target.checked })} /> Publicar no catálogo</label>
               <label className="flex items-center gap-2"><input type="checkbox" checked={draft.featured} onChange={(event) => setDraft({ ...draft, featured: event.target.checked })} /> Marcar como destaque</label>
             </div>
-            <Button type="submit" disabled={busy || loadingOptions || !categories.length}><Save size={16} /> {busy ? "Salvando…" : loadingOptions ? "Carregando personalizações…" : editingId ? "Salvar alterações" : "Cadastrar produto"}</Button>
+            <Button type="submit" disabled={busy || loadingOptions || optionsLoadFailed || !categories.length}><Save size={16} /> {busy ? "Salvando…" : loadingOptions ? "Carregando personalizações…" : editingId ? "Salvar alterações" : "Cadastrar produto"}</Button>
           </form>
         </section>
 

@@ -3,11 +3,13 @@ import { ArrowRight, ShoppingBag, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Drawer, ProductPhoto, QuantitySelector } from "../catalog/controls";
 import { money } from "../catalog/catalogService";
+import { cartQuote } from "../checkout/pricing";
 import { CheckoutForm } from "../checkout/CheckoutForm";
 import { useCart } from "./CartProvider";
 import { variantLabel } from "./cartLogic";
 export function CartDrawer() {
   const cart = useCart();
+  const pixQuote = cartQuote(cart.items, "pix");
   const [checkout, setCheckout] = useState(false);
   const close = (open: boolean) => {
     cart.setOpen(open);
@@ -67,6 +69,8 @@ export function CartDrawer() {
               <span>Subtotal</span>
               <strong>{money(cart.subtotal)}</strong>
             </div>
+            {pixQuote.applies && <p className="text-sm font-semibold">No Pix: {money(pixQuote.subtotal)} · economize {money(pixQuote.discount)} nas peças participantes.</p>}
+            {pixQuote.eligibleQuantity > 0 && !pixQuote.applies && <p className="text-sm">Com mais {3 - pixQuote.eligibleQuantity} peça(s) participante(s), você paga R$ 65 por cada no Pix.</p>}
             <p>Frete confirmado posteriormente.</p>
             <Button size="lg" onClick={() => setCheckout(true)}>
               Finalizar pedido <ArrowRight />
