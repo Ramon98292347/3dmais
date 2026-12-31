@@ -170,7 +170,7 @@ create or replace function public.nfc_get_editor_page(p_codigo_publico text, p_c
 returns table (id uuid, codigo_publico text, produto_slug text, nome_exibicao text, mensagem text, foto_capa_url text, video_url text, status text, pedido_id uuid)
 language sql stable security definer set search_path = ''
 as $$
-  select p.id, p.codigo_publico, p.produto_slug, p.nome_exibicao, p.mensagem, p.foto_capa_url, p.video_url, p.status
+  select p.id, p.codigo_publico, p.produto_slug, p.nome_exibicao, p.mensagem, p.foto_capa_url, p.video_url, p.status, p.pedido_id
   from public.nfc_paginas p
   where p.codigo_publico = upper(trim(p_codigo_publico))
     and p.status <> 'bloqueado'
@@ -194,7 +194,7 @@ $$;
 
 drop function if exists public.nfc_get_public_page(text);
 create or replace function public.nfc_get_public_page(p_codigo_publico text)
-returns table (id uuid, codigo_publico text, produto_slug text, nome_exibicao text, mensagem text, foto_capa_url text, video_url text, status text)
+returns table (id uuid, codigo_publico text, produto_slug text, nome_exibicao text, mensagem text, foto_capa_url text, video_url text, status text, pedido_id uuid)
 language plpgsql volatile security definer set search_path = ''
 as $$
 begin
