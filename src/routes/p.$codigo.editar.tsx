@@ -66,7 +66,7 @@ function EditNfcPage() {
       if (videoFile) { videoUrl = await upload(videoFile); if (!await addNfcMedia({ data: { codigo, codigoEdicao, tipo: "video", url: videoUrl, tamanho: videoFile.size, ordem: 0 } })) throw new Error("Não foi possível registrar o vídeo."); }
       if (mediaPrivate && mediaPassword.trim().length > 0 && mediaPassword.trim().length < 6) throw new Error("A senha da mídia precisa ter pelo menos 6 caracteres.");
       if (!await updateNfcPage({ data: { codigo, codigoEdicao, nome: name, mensagem: message, fotoCapaUrl: photoUrls[0] ?? page.foto_capa_url ?? "", videoUrl, status: published ? "ativo" : "rascunho", midiaPrivada: mediaPrivate, midiaSenha: mediaPassword } })) throw new Error("O código expirou ou a página foi bloqueada.");
-      await loadPage(); setReplacementFiles({}); setFeedback("Página salva com sucesso."); event.currentTarget.reset();
+      await loadPage(); setReplacementFiles({}); setFeedback("Página salva com sucesso.");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Não foi possível salvar agora."); } finally { setBusy(false); }
   }
   async function removeMedia(media: NfcPage["medias"][number]) {
