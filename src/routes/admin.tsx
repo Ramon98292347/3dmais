@@ -385,6 +385,15 @@ function AdminPage() {
     await loadDashboard();
   }
 
+  async function deleteOrder(order: OrderRow) {
+    if (!window.confirm(`Excluir definitivamente o pedido ${order.order_id.slice(0, 8).toUpperCase()}? Esta ação não pode ser desfeita.`)) return;
+    setBusy(true); setPageError(""); setNotice("");
+    const { error } = await database.rpc("admin_delete_catalog_order", { p_order_id: order.order_id });
+    if (error) setPageError("Não foi possível excluir o pedido. Confira se supabase/inventory.sql foi aplicado.");
+    else { setNotice("Pedido excluído."); await loadDashboard(); }
+    setBusy(false);
+  }
+
   function orderTrackingUrl(order: OrderRow) {
     return order.tracking_code ? `${siteOrigin}/pedido/${order.tracking_code}` : "";
   }
@@ -879,12 +888,13 @@ function AdminPage() {
                       : order.status === "processing"
                         ? [["processing", "Em produção"], ["ready", "Pronto"], ["cancelled", "Cancelado"]]
                         : order.status === "ready"
-                          ? [["ready", "Pronto"], ["completed", "Concluído"], ["cancelled", "Cancelado"]]
+                          ? [["ready", "Pronto"], ["shipped", "Enviado"], ["cancelled", "Cancelado"]]
                           : order.status === "shipped"
                             ? [["shipped", "Enviado"], ["completed", "Concluído"]]
                             : [[order.status, order.status === "completed" ? "Concluído" : "Cancelado"]]
                     ).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
                   </select>
+                  <Button size="icon" variant="ghost" className="text-destructive" aria-label="Excluir pedido" title="Excluir pedido" onClick={() => void deleteOrder(order)} disabled={busy}><Trash2 size={16} /></Button>
                 </div>
               </header>
               <div className="grid gap-5 py-4 md:grid-cols-2">

@@ -212,6 +212,39 @@ begin
 end;
 $$;
 
+create or replace function public.admin_delete_catalog_order(p_order_id uuid)
+returns boolean
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  current_status text;
+  movement record;
+begin
+  if not public.is_catalog_admin() then
+    raise exception 'Administrator access required';
+  end if;
+  select status into current_status from public.catalog_orders where order_id = p_order_id for update;
+  if not found then return false; end if;
+
+  if current_status in ('processing', 'ready', 'shipped') then
+    for movement in
+      select product_id, quantity_change from public.catalog_inventory_movements
+      where order_id = p_order_id and reason = 'order_started'
+    loop
+      update public.products
+      set stock_quantity = stock_quantity - movement.quantity_change
+      where id = movement.product_id and track_stock;
+    end loop;
+  end if;
+  delete from public.catalog_inventory_movements where order_id = p_order_id;
+  delete from public.catalog_orders where order_id = p_order_id;
+  return true;
+end;
+$$;
+
 revoke all on function public.adjust_catalog_stock(uuid, integer) from public, anon;
 grant execute on function public.adjust_catalog_stock(uuid, integer)
   to authenticated, service_role;
@@ -248,6 +281,8 @@ $$;
 
 revoke all on function public.set_catalog_order_status(uuid, text) from public, anon;
 grant execute on function public.set_catalog_order_status(uuid, text)
+  to authenticated, service_role;
+grant execute on function public.admin_delete_catalog_order(uuid)
   to authenticated, service_role;
 revoke all on function public.catalog_inventory_summary() from public, anon;
 grant execute on function public.catalog_inventory_summary()
