@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
-import { AlertTriangle, ArrowLeft, Box, Boxes, Clipboard, ClipboardList, ImagePlus, Link2, LogOut, Plus, Save, Search, ShieldCheck, ShoppingCart, Sparkles, Trash2, TrendingUp } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Box, Boxes, Clipboard, ClipboardList, Download, ImagePlus, Link2, LogOut, Plus, Save, Search, ShieldCheck, ShoppingCart, Sparkles, Trash2, TrendingUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -110,6 +110,7 @@ type InventorySummaryRow = {
   low_stock_threshold: number;
   net_units_out: number;
 };
+type AuditRow = { id: number; created_at: string; action: string; entity_type: string; entity_id: string | null; details: Record<string, unknown> };
 type OptionDraft = {
   key: string;
   label: string;
@@ -217,7 +218,8 @@ function AdminPage() {
   const [inventorySummary, setInventorySummary] = useState<InventorySummaryRow[]>([]);
   const [ordersError, setOrdersError] = useState("");
   const [inventoryError, setInventoryError] = useState("");
-  const [activeSection, setActiveSection] = useState<"products" | "orders" | "inventory">("products");
+  const [activeSection, setActiveSection] = useState<"products" | "orders" | "inventory" | "audit">("products");
+  const [auditRows, setAuditRows] = useState<AuditRow[]>([]);
   const [draft, setDraft] = useState<ProductDraft>(emptyProduct);
   const [optionDrafts, setOptionDrafts] = useState<OptionDraft[]>([]);
   const [variantDrafts, setVariantDrafts] = useState<VariantDraft[]>([]);
@@ -288,18 +290,20 @@ function AdminPage() {
 
   async function loadDashboard() {
     setPageError("");
-    const [categoryResult, productResult, orderResult, inventoryResult, inventorySummaryResult, nfcResult] = await Promise.all([
+    const [categoryResult, productResult, orderResult, inventoryResult, inventorySummaryResult, nfcResult, auditResult] = await Promise.all([
       database.from("categories").select("*").order("sort_order").order("name"),
       database.rpc("admin_list_products"),
       database.from("catalog_orders").select("*").order("created_at", { ascending: false }).limit(100),
       database.from("catalog_inventory_movements").select("*").order("created_at", { ascending: false }).limit(100),
       database.rpc("catalog_inventory_summary"),
       database.from("nfc_paginas").select("pedido_id,codigo_publico").not("pedido_id", "is", null),
+      database.from("catalog_admin_audit").select("*").order("created_at", { ascending: false }).limit(100),
     ]);
     if (categoryResult.error || productResult.error) {
       setPageError(categoryResult.error?.message || productResult.error?.message || "Falha ao carregar o painel.");
       return;
     }
+    setAuditRows(auditResult.error ? [] : (auditResult.data as AuditRow[]));
     setCategories(categoryResult.data as CategoryRow[]);
     setProducts(productResult.data as ProductRow[]);
     if (orderResult.error) {
@@ -446,6 +450,32 @@ function AdminPage() {
     if (!url) { setPageError("Este pedido ainda não tem link. Execute novamente supabase/orders.sql para gerar links para pedidos antigos."); return; }
     await navigator.clipboard.writeText(url);
     setNotice("Link de acompanhamento copiado.");
+  }
+
+  function exportOrdersCsv() {
+    const headers = ["pedido", "data", "cliente", "whatsapp", "cidade", "uf", "status", "pagamento", "valor", "acompanhamento", "nfc"];
+    const rows = visibleOrders.map((order) => [
+      order.order_id.slice(0, 8).toUpperCase(),
+      new Date(order.created_at).toLocaleString("pt-BR"),
+      order.customer.name,
+      order.customer.whatsapp,
+      order.customer.city,
+      order.customer.state,
+      orderStatusLabels[order.status],
+      order.payment_status ?? "pending",
+      Number(order.subtotal).toFixed(2).replace(".", ","),
+      orderTrackingUrl(order),
+      orderNfcUrl(order),
+    ]);
+    const csv = [headers, ...rows].map((row) => row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(";")).join("\r\n");
+    const blob = new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `pedidos-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+    setNotice(`${rows.length} pedido(s) exportado(s).`);
   }
 
   async function createManualOrder(event: FormEvent<HTMLFormElement>) {
@@ -887,6 +917,9 @@ function AdminPage() {
         <Button variant={activeSection === "inventory" ? "default" : "outline"} onClick={() => setActiveSection("inventory")}>
           <Boxes size={16} /> Estoque
         </Button>
+        <Button variant={activeSection === "audit" ? "default" : "outline"} onClick={() => setActiveSection("audit")}>
+          <Clipboard size={16} /> Auditoria ({auditRows.length})
+        </Button>
       </nav>
 
       {activeSection === "orders" ? (
@@ -897,7 +930,7 @@ function AdminPage() {
                 <h2 className="text-xl font-semibold">Histórico de pedidos</h2>
                 <p className="mt-1 text-sm text-muted-foreground">{visibleOrders.length} pedido(s) encontrado(s). O painel exibe até os últimos 100.</p>
               </div>
-              <Button variant="outline" onClick={() => void loadDashboard()}>Atualizar</Button>
+              <div className="flex gap-2"><Button variant="outline" onClick={exportOrdersCsv}><Download size={15} /> Exportar CSV</Button><Button variant="outline" onClick={() => void loadDashboard()}>Atualizar</Button></div>
             </div>
             <div className="mt-5 grid gap-3 sm:grid-cols-3">
               <div className="rounded-xl bg-primary/5 p-4"><p className="text-xs text-muted-foreground">Receita aprovada</p><strong className="mt-1 block text-xl text-primary">{money(approvedRevenue)}</strong></div>
@@ -972,6 +1005,13 @@ function AdminPage() {
               </div>
             </article>
           ))}
+        </section>
+      ) : activeSection === "audit" ? (
+        <section className="space-y-4">
+          <header className="rounded-2xl border bg-card p-5 shadow-sm md:p-7"><h2 className="text-xl font-semibold">Histórico de ações</h2><p className="mt-1 text-sm text-muted-foreground">Alterações de status e exclusões de pedidos. Execute supabase/admin-audit.sql para ativar o registro.</p></header>
+          <section className="rounded-2xl border bg-card p-5 shadow-sm md:p-7">
+            {auditRows.length ? <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-left text-sm"><thead><tr className="border-b text-muted-foreground"><th className="pb-2 font-medium">Data</th><th className="pb-2 font-medium">Ação</th><th className="pb-2 font-medium">Pedido</th><th className="pb-2 font-medium">Detalhes</th></tr></thead><tbody>{auditRows.map((row) => <tr key={row.id} className="border-b last:border-0"><td className="py-3 pr-4">{new Date(row.created_at).toLocaleString("pt-BR")}</td><td className="py-3 pr-4 font-medium">{row.action === "status_changed" ? "Status alterado" : row.action === "deleted" ? "Pedido excluído" : row.action}</td><td className="py-3 pr-4">{row.entity_id?.slice(0, 8).toUpperCase() ?? "—"}</td><td className="py-3 text-muted-foreground">{JSON.stringify(row.details)}</td></tr>)}</tbody></table></div> : <p className="text-sm text-muted-foreground">Nenhum registro encontrado.</p>}
+          </section>
         </section>
       ) : activeSection === "inventory" ? (
         <section className="space-y-5">

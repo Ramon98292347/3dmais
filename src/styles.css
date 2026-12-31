@@ -682,6 +682,7 @@ img {
   gap: 23px 19px;
 }
 .product-card {
+  position: relative;
   border: 1px solid var(--border);
   border-radius: 7px;
   overflow: hidden;
@@ -690,6 +691,7 @@ img {
     box-shadow 0.2s,
     transform 0.2s;
 }
+.product-favorite{position:absolute;top:12px;right:12px;z-index:2;display:grid;place-items:center;width:36px;height:36px;border:1px solid #dce7f4;border-radius:999px;background:#fff;color:#64748b;box-shadow:0 5px 14px rgba(7,26,58,.09);cursor:pointer;transition:.2s}.product-favorite:hover,.product-favorite.active{color:#e03b61;border-color:#f5b4c4;transform:translateY(-1px)}
 .product-card:hover {
   box-shadow: var(--shadow-soft);
   transform: translateY(-3px);

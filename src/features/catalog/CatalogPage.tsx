@@ -43,6 +43,22 @@ const categoryIcons: Record<string, typeof Lightbulb> = {
 };
 export function ProductCard({ product }: { product: Product }) {
   const cart = useCart();
+  const [favorite, setFavorite] = useState(false);
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("criar3d-favorites-v1") || "[]") as unknown;
+      setFavorite(Array.isArray(saved) && saved.includes(product.id));
+    } catch { /* storage unavailable */ }
+  }, [product.id]);
+  const toggleFavorite = () => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("criar3d-favorites-v1") || "[]") as unknown;
+      const ids = Array.isArray(saved) ? saved.filter((id): id is string => typeof id === "string") : [];
+      const next = favorite ? ids.filter((id) => id !== product.id) : [...ids, product.id];
+      localStorage.setItem("criar3d-favorites-v1", JSON.stringify(next));
+      setFavorite(!favorite);
+    } catch { /* storage unavailable */ }
+  };
   return (
     <article className="product-card">
       <Link to="/catalogo/$slug" params={{ slug: product.slug }} className="product-image">
@@ -58,6 +74,9 @@ export function ProductCard({ product }: { product: Product }) {
           <ArrowRight size={16} />
         </span>
       </Link>
+      <button type="button" className={`product-favorite ${favorite ? "active" : ""}`} aria-label={favorite ? "Remover dos favoritos" : "Adicionar aos favoritos"} onClick={toggleFavorite}>
+        <Heart size={17} fill={favorite ? "currentColor" : "none"} />
+      </button>
       <div className="product-info">
         <span className="product-category">{product.category}</span>
         <Link to="/catalogo/$slug" params={{ slug: product.slug }} className="product-name">

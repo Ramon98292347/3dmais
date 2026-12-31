@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { CheckCircle2, Eye, Image, KeyRound, LockKeyhole, Pencil, Save, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -29,6 +29,8 @@ function EditNfcPage() {
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState("");
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const uploadRequest = useRef<XMLHttpRequest | null>(null);
 
   async function loadPage() {
     const result = await validateNfcEditor({ data: { codigo, codigoEdicao } });
@@ -36,11 +38,37 @@ function EditNfcPage() {
     setPage(result); setName(result.nome_exibicao); setMessage(result.mensagem); setPublished(result.status === "ativo"); setMediaPrivate(result.midia_privada);
   }
   async function unlock(event: React.FormEvent) { event.preventDefault(); setBusy(true); setError(""); try { await loadPage(); } catch (cause) { setError(cause instanceof Error ? cause.message : "Não foi possível validar o código."); } finally { setBusy(false); } }
-  async function upload(file: File) {
+  async function optimizeImage(file: File) {
+    if (!file.type.startsWith("image/") || file.size < 1_500_000) return file;
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 2200 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", 0.84));
+    return blob ? new File([blob], file.name.replace(/\.[^.]+$/, ".webp"), { type: "image/webp" }) : file;
+  }
+  async function upload(originalFile: File) {
+    const file = await optimizeImage(originalFile);
     const contentType = file.type as typeof imageTypes[number] | typeof videoTypes[number];
     const signed = await createNfcMediaUpload({ data: { codigo, codigoEdicao, fileName: file.name, contentType, size: file.size } });
-    const response = await fetch(signed.uploadUrl, { method: "PUT", headers: { "Content-Type": file.type }, body: file });
-    if (!response.ok) throw new Error("Falha ao enviar a mídia para o armazenamento.");
+    await new Promise<void>((resolve, reject) => {
+      const request = new XMLHttpRequest();
+      uploadRequest.current = request;
+      request.open("PUT", signed.uploadUrl);
+      request.setRequestHeader("Content-Type", file.type);
+      request.upload.onprogress = (event) => {
+        if (event.lengthComputable) setUploadProgress(Math.round((event.loaded / event.total) * 100));
+      };
+      request.onload = () => request.status >= 200 && request.status < 300
+        ? resolve()
+        : reject(new Error("Falha ao enviar a mídia para o armazenamento."));
+      request.onerror = () => reject(new Error("Falha de conexão durante o upload."));
+      request.onabort = () => reject(new Error("Upload cancelado."));
+      request.send(file);
+    }).finally(() => { uploadRequest.current = null; });
     return signed.publicUrl;
   }
   async function save(event: React.FormEvent<HTMLFormElement>) {
