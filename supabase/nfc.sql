@@ -153,6 +153,7 @@ as $$
   limit 1;
 $$;
 
+drop function if exists public.nfc_get_editor_page(text, text);
 create or replace function public.nfc_get_editor_page(p_codigo_publico text, p_codigo_edicao text)
 returns table (id uuid, codigo_publico text, produto_slug text, nome_exibicao text, mensagem text, foto_capa_url text, video_url text, status text)
 language sql stable security definer set search_path = ''
@@ -165,6 +166,7 @@ as $$
   limit 1;
 $$;
 
+drop function if exists public.nfc_get_editor_media(text, text);
 create or replace function public.nfc_get_editor_media(p_codigo_publico text, p_codigo_edicao text)
 returns table (id uuid, tipo text, url_s3 text, ordem integer, tamanho_bytes bigint)
 language sql stable security definer set search_path = ''
@@ -178,6 +180,7 @@ as $$
   order by m.ordem asc, m.criado_em asc;
 $$;
 
+drop function if exists public.nfc_get_public_page(text);
 create or replace function public.nfc_get_public_page(p_codigo_publico text)
 returns table (id uuid, codigo_publico text, produto_slug text, nome_exibicao text, mensagem text, foto_capa_url text, video_url text, status text)
 language plpgsql volatile security definer set search_path = ''
@@ -194,6 +197,7 @@ begin
 end;
 $$;
 
+drop function if exists public.nfc_get_public_media(text);
 create or replace function public.nfc_get_public_media(p_codigo_publico text)
 returns table (id uuid, tipo text, url_s3 text, ordem integer, tamanho_bytes bigint)
 language sql stable security definer set search_path = ''
