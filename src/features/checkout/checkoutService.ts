@@ -42,6 +42,14 @@ export function validateCustomer(customer: CustomerData): Record<string, string>
     errors["cep"] = "Informe um CEP com 8 dígitos.";
   return errors;
 }
+
+export function composeOrderNotes(notes: string, plateName: string, dedication: string) {
+  const details = [
+    plateName.trim() ? `Nome para a placa: ${plateName.trim()}` : "",
+    dedication.trim() ? `Dedicatória: ${dedication.trim()}` : "",
+  ].filter(Boolean);
+  return [...details, notes.trim() ? `Observação: ${notes.trim()}` : ""].filter(Boolean).join("\n").slice(0, 1000);
+}
 export function createOrderPayload(
   customer: CustomerData,
   items: CartItem[],

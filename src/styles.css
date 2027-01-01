@@ -1220,6 +1220,11 @@ img {
   font-size: 11px;
   line-height: 1.5;
 }
+.field-optional {
+  color: var(--muted-foreground);
+  font-size: .85em;
+  font-weight: 400;
+}
 .field-hint {
   color: var(--muted-foreground);
   font-size: 11px;

@@ -17,6 +17,7 @@ import {
   createOrderPayload,
   createMercadoPagoPreference,
   checkoutService,
+  composeOrderNotes,
   lookupPostalCode,
   validateCustomer,
 } from "./checkoutService";
@@ -65,6 +66,8 @@ export function CheckoutForm({ onBack, onClose }: { onBack: () => void; onClose:
     complement: "",
   });
   const [notes, setNotes] = useState("");
+  const [plateName, setPlateName] = useState("");
+  const [dedication, setDedication] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [stage, setStage] = useState<"form" | "review" | "success">("form");
   const [busy, setBusy] = useState(false);
@@ -148,7 +151,12 @@ export function CheckoutForm({ onBack, onClose }: { onBack: () => void; onClose:
     setBusy(true);
     setSubmitError("");
     try {
-      const payload = createOrderPayload(customer, cart.items, notes, orderId ?? undefined);
+      const payload = createOrderPayload(
+        customer,
+        cart.items,
+        composeOrderNotes(notes, plateName, dedication),
+        orderId ?? undefined,
+      );
       setOrderId(payload.orderId);
       const payment = await createPreference({ data: payload });
       if (!payment.success) {
@@ -314,6 +322,32 @@ export function CheckoutForm({ onBack, onClose }: { onBack: () => void; onClose:
                 </label>
               ))}
               <label className="field field-wide">
+                Nome para a placa <span className="field-optional">(opcional)</span>
+                <input
+                  type="text"
+                  maxLength={120}
+                  value={plateName}
+                  onChange={(e) => {
+                    setOrderId(null);
+                    setPlateName(e.target.value);
+                  }}
+                  placeholder="Nome que será gravado na placa"
+                />
+              </label>
+              <label className="field field-wide">
+                Dedicatória <span className="field-optional">(opcional)</span>
+                <textarea
+                  rows={3}
+                  maxLength={500}
+                  value={dedication}
+                  onChange={(e) => {
+                    setOrderId(null);
+                    setDedication(e.target.value);
+                  }}
+                  placeholder="Escreva a dedicatória para o presente"
+                />
+              </label>
+              <label className="field field-wide">
                 Observação do pedido
                 <textarea
                   maxLength={1000}
@@ -365,7 +399,11 @@ export function CheckoutForm({ onBack, onClose }: { onBack: () => void; onClose:
                 </div>
               ))}
             </div>
-            {notes && <p className="order-notes">Observação: {notes}</p>}
+            {(plateName || dedication || notes) && (
+              <p className="order-notes whitespace-pre-line">
+                {composeOrderNotes(notes, plateName, dedication)}
+              </p>
+            )}
           </>
         )}
         <div className="shipping-note">
