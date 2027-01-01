@@ -732,6 +732,10 @@ img {
   background: var(--primary);
   color: var(--primary-foreground);
 }
+.product-badge-sale {
+  background: #c94a35;
+  color: #fff;
+}
 .image-link {
   position: absolute;
   bottom: 10px;
@@ -790,6 +794,25 @@ img {
   font-family: var(--font-display);
   font-size: 19px;
   font-weight: 800;
+}
+.price-line del {
+  color: var(--muted-foreground);
+  font-size: 11px;
+  margin-top: 2px;
+}
+.product-promotion-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  margin: -7px 0 12px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #fff1ed;
+  color: #c94a35;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .35px;
 }
 .product-actions {
   display: grid;

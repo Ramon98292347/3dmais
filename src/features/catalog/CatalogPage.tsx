@@ -43,6 +43,7 @@ const categoryIcons: Record<string, typeof Lightbulb> = {
 };
 export function ProductCard({ product }: { product: Product }) {
   const cart = useCart();
+  const onSale = (product.compareAtPrice ?? 0) > product.price;
   const [favorite, setFavorite] = useState(false);
   useEffect(() => {
     try {
@@ -63,11 +64,11 @@ export function ProductCard({ product }: { product: Product }) {
     <article className="product-card">
       <Link to="/catalogo/$slug" params={{ slug: product.slug }} className="product-image">
         <ProductPhoto product={product} />
-        {product.badge && (
+        {(onSale || product.badge) && (
           <span
-            className={`product-badge ${product.badge === "PERSONALIZÁVEL" ? "badge-custom" : ""}`}
+            className={`product-badge ${onSale ? "product-badge-sale" : ""} ${!onSale && product.badge === "PERSONALIZÁVEL" ? "badge-custom" : ""}`}
           >
-            {product.badge === "PERSONALIZÁVEL" && <Sparkles size={11} />} {product.badge}
+            {onSale ? <Tag size={11} /> : product.badge === "PERSONALIZÁVEL" && <Sparkles size={11} />} {onSale ? "PROMOÇÃO" : product.badge}
           </span>
         )}
         <span className="image-link">
@@ -86,7 +87,9 @@ export function ProductCard({ product }: { product: Product }) {
         <div className="price-line">
           {(product.options.length > 0 || product.variants?.length > 0) && <small>A partir de</small>}
           <strong>{money(product.price)}</strong>
+          {onSale && <del>{money(product.compareAtPrice!)}</del>}
         </div>
+        {onSale && <span className="product-promotion-tag"><Tag size={13} /> PROMOÇÃO</span>}
         <div className="product-actions">
           <Button variant="outline" asChild>
             <Link to="/catalogo/$slug" params={{ slug: product.slug }}>
