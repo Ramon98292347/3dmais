@@ -180,7 +180,7 @@ export function ProductDetails({ product }: { product: Product }) {
       if (result.success) setShippingOptions(result.options);
       else {
         setShippingOptions([]);
-        setShippingError(result.error === "shipping_not_configured" ? "O frete ainda não está configurado." : "Não foi possível calcular o frete agora.");
+        setShippingError(result.error === "shipping_not_configured" ? "O frete ainda não está configurado." : result.error === "shipping_unauthorized" ? "O token do Melhor Envio não foi autorizado. Atualize MELHOR_ENVIO_TOKEN na Vercel e faça um novo deploy." : "Não foi possível calcular o frete agora.");
       }
     } catch {
       setShippingOptions([]);

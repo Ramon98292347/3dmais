@@ -44,7 +44,7 @@ export const calculateShippingQuote = createServerFn({ method: "POST" })
     }).optional(),
   }).parse(input))
   .handler(async ({ data }) => {
-    const token = process.env["MELHOR_ENVIO_TOKEN"]?.trim();
+    const token = process.env["MELHOR_ENVIO_TOKEN"]?.trim().replace(/^Bearer\s+/i, "");
     const from = process.env["SHIPPING_ORIGIN_POSTAL_CODE"]?.replace(/\D/g, "") || "29140830";
     if (!token) return { success: false as const, error: "shipping_not_configured" as const };
     const packageData = data.package ?? { width: 18, height: 12, length: 12, weight: 0.3 };
@@ -54,7 +54,14 @@ export const calculateShippingQuote = createServerFn({ method: "POST" })
       body: JSON.stringify({ from: { postal_code: from }, to: { postal_code: data.cep }, products: [{ id: "catalogo", ...packageData, insurance_value: Math.max(data.subtotal, 0), quantity: data.quantity }] }),
       signal: AbortSignal.timeout(12_000),
     });
-    if (!response.ok) return { success: false as const, error: "shipping_unavailable" as const };
+    if (response.status === 401 || response.status === 403) {
+      console.error("Melhor Envio recusou o token de frete.", response.status, await response.text());
+      return { success: false as const, error: "shipping_unauthorized" as const };
+    }
+    if (!response.ok) {
+      console.error("Melhor Envio não calculou o frete.", response.status, await response.text());
+      return { success: false as const, error: "shipping_unavailable" as const };
+    }
     const rows = (await response.json()) as { id?: number; name?: string; price?: string | number; delivery_time?: number; error?: string }[];
     const options = rows.filter((row) => Number(row.price) >= 0).map((row) => ({ id: String(row.id ?? row.name ?? "shipping"), name: row.name ?? "Melhor Envio", price: Number(row.price), deliveryTime: row.delivery_time ?? null })).sort((a, b) => a.price - b.price).slice(0, 3);
     return options.length ? { success: true as const, options } : { success: false as const, error: "shipping_unavailable" as const };
