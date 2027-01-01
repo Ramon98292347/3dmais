@@ -183,6 +183,16 @@ function slugify(value: string) {
     .replace(/^-|-$/g, "");
 }
 
+// Aceita tanto 99.99 quanto 99,99, inclusive quando o valor é digitado
+// diretamente no painel com a configuração regional do navegador em pt-BR.
+function parseMoney(value: string) {
+  const normalized = value.trim().replace(/\s/g, "");
+  if (!normalized) return Number.NaN;
+  return Number(normalized.includes(",")
+    ? normalized.replace(/\./g, "").replace(",", ".")
+    : normalized);
+}
+
 function splitList(value: string) {
   return value
     .split(/[\n,]/)
@@ -626,8 +636,15 @@ function AdminPage() {
       setBusy(false);
       return;
     }
-    if (draft.promotionActive && (!draft.compareAtPrice || Number(draft.compareAtPrice) <= Number(draft.price))) {
-      setPageError("Para ativar a promoção, informe um preço anterior maior que o preço atual.");
+    const productPrice = parseMoney(draft.price);
+    const compareAtPrice = parseMoney(draft.compareAtPrice);
+    if (!Number.isFinite(productPrice) || productPrice < 0) {
+      setPageError("Informe um preço atual válido, por exemplo: 99,99.");
+      setBusy(false);
+      return;
+    }
+    if (draft.promotionActive && (!Number.isFinite(compareAtPrice) || compareAtPrice <= productPrice)) {
+      setPageError(`O preço anterior precisa ser maior que o preço atual (R$ ${productPrice.toFixed(2).replace(".", ",")}).`);
       setBusy(false);
       return;
     }
@@ -662,8 +679,8 @@ function AdminPage() {
       name: draft.name.trim(),
       short_description: draft.shortDescription.trim(),
       description: draft.description.trim(),
-      price: Number(draft.price),
-      compare_at_price: draft.promotionActive && draft.compareAtPrice ? Number(draft.compareAtPrice) : null,
+      price: productPrice,
+      compare_at_price: draft.promotionActive ? compareAtPrice : null,
       is_active: draft.active,
       track_stock: draft.trackStock,
       low_stock_threshold: Math.max(0, Number(draft.lowStockThreshold) || 0),
@@ -739,13 +756,13 @@ function AdminPage() {
       const { error: clearVariantsError } = await database.from("product_variants").delete().eq("product_id", productId);
       if (clearVariantsError && !clearVariantsError.message.includes("does not exist")) throw clearVariantsError;
       const variants = variantDrafts
-        .filter((variant) => variant.name.trim() && Number(variant.price) >= 0)
+        .filter((variant) => variant.name.trim() && Number.isFinite(parseMoney(variant.price)) && parseMoney(variant.price) >= 0)
         .map((variant, index) => ({
           product_id: productId,
           name: variant.name.trim(),
           color: variant.color.trim() || null,
-          price: Number(variant.price),
-          compare_at_price: variant.compareAtPrice.trim() ? Number(variant.compareAtPrice) : null,
+          price: parseMoney(variant.price),
+          compare_at_price: variant.compareAtPrice.trim() ? parseMoney(variant.compareAtPrice) : null,
           shopee_id: variant.shopeeId.trim() || null,
           shopee_url: variant.shopeeUrl.trim() || null,
           sort_order: index,
