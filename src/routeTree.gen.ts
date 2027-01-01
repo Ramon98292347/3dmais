@@ -22,6 +22,8 @@ import { Route as CatalogoIndexRouteImport } from './routes/catalogo.index'
 import { Route as CatalogoSlugRouteImport } from './routes/catalogo.$slug'
 import { Route as PCodigoRouteImport } from './routes/p.$codigo'
 import { Route as PedidoCodigoRouteImport } from './routes/pedido.$codigo'
+import { Route as ApiMelhorEnvioCallbackRouteImport } from './routes/api.melhor-envio.callback'
+import { Route as ApiMelhorEnvioConnectRouteImport } from './routes/api.melhor-envio.connect'
 import { Route as ApiMercadoPagoWebhookRouteImport } from './routes/api.mercado-pago.webhook'
 import { Route as PCodigoEditarRouteImport } from './routes/p.$codigo.editar'
 
@@ -90,6 +92,16 @@ const PedidoCodigoRoute = PedidoCodigoRouteImport.update({
   path: '/pedido/$codigo',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiMelhorEnvioCallbackRoute = ApiMelhorEnvioCallbackRouteImport.update({
+  id: '/api/melhor-envio/callback',
+  path: '/api/melhor-envio/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMelhorEnvioConnectRoute = ApiMelhorEnvioConnectRouteImport.update({
+  id: '/api/melhor-envio/connect',
+  path: '/api/melhor-envio/connect',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiMercadoPagoWebhookRoute = ApiMercadoPagoWebhookRouteImport.update({
   id: '/api/mercado-pago/webhook',
   path: '/api/mercado-pago/webhook',
@@ -115,6 +127,8 @@ export interface FileRoutesByFullPath {
   '/p/$codigo': typeof PCodigoRouteWithChildren
   '/pedido/$codigo': typeof PedidoCodigoRoute
   '/catalogo/': typeof CatalogoIndexRoute
+  '/api/melhor-envio/callback': typeof ApiMelhorEnvioCallbackRoute
+  '/api/melhor-envio/connect': typeof ApiMelhorEnvioConnectRoute
   '/api/mercado-pago/webhook': typeof ApiMercadoPagoWebhookRoute
   '/p/$codigo/editar': typeof PCodigoEditarRoute
 }
@@ -131,6 +145,8 @@ export interface FileRoutesByTo {
   '/p/$codigo': typeof PCodigoRouteWithChildren
   '/pedido/$codigo': typeof PedidoCodigoRoute
   '/catalogo': typeof CatalogoIndexRoute
+  '/api/melhor-envio/callback': typeof ApiMelhorEnvioCallbackRoute
+  '/api/melhor-envio/connect': typeof ApiMelhorEnvioConnectRoute
   '/api/mercado-pago/webhook': typeof ApiMercadoPagoWebhookRoute
   '/p/$codigo/editar': typeof PCodigoEditarRoute
 }
@@ -149,6 +165,8 @@ export interface FileRoutesById {
   '/p/$codigo': typeof PCodigoRouteWithChildren
   '/pedido/$codigo': typeof PedidoCodigoRoute
   '/catalogo/': typeof CatalogoIndexRoute
+  '/api/melhor-envio/callback': typeof ApiMelhorEnvioCallbackRoute
+  '/api/melhor-envio/connect': typeof ApiMelhorEnvioConnectRoute
   '/api/mercado-pago/webhook': typeof ApiMercadoPagoWebhookRoute
   '/p/$codigo/editar': typeof PCodigoEditarRoute
 }
@@ -168,6 +186,8 @@ export interface FileRouteTypes {
     | '/p/$codigo'
     | '/pedido/$codigo'
     | '/catalogo/'
+    | '/api/melhor-envio/callback'
+    | '/api/melhor-envio/connect'
     | '/api/mercado-pago/webhook'
     | '/p/$codigo/editar'
   fileRoutesByTo: FileRoutesByTo
@@ -184,6 +204,8 @@ export interface FileRouteTypes {
     | '/p/$codigo'
     | '/pedido/$codigo'
     | '/catalogo'
+    | '/api/melhor-envio/callback'
+    | '/api/melhor-envio/connect'
     | '/api/mercado-pago/webhook'
     | '/p/$codigo/editar'
   id:
@@ -201,6 +223,8 @@ export interface FileRouteTypes {
     | '/p/$codigo'
     | '/pedido/$codigo'
     | '/catalogo/'
+    | '/api/melhor-envio/callback'
+    | '/api/melhor-envio/connect'
     | '/api/mercado-pago/webhook'
     | '/p/$codigo/editar'
   fileRoutesById: FileRoutesById
@@ -216,6 +240,8 @@ export interface RootRouteChildren {
   SobreRoute: typeof SobreRoute
   PCodigoRoute: typeof PCodigoRouteWithChildren
   PedidoCodigoRoute: typeof PedidoCodigoRoute
+  ApiMelhorEnvioCallbackRoute: typeof ApiMelhorEnvioCallbackRoute
+  ApiMelhorEnvioConnectRoute: typeof ApiMelhorEnvioConnectRoute
   ApiMercadoPagoWebhookRoute: typeof ApiMercadoPagoWebhookRoute
 }
 
@@ -312,6 +338,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PedidoCodigoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/melhor-envio/callback': {
+      id: '/api/melhor-envio/callback'
+      path: '/api/melhor-envio/callback'
+      fullPath: '/api/melhor-envio/callback'
+      preLoaderRoute: typeof ApiMelhorEnvioCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/melhor-envio/connect': {
+      id: '/api/melhor-envio/connect'
+      path: '/api/melhor-envio/connect'
+      fullPath: '/api/melhor-envio/connect'
+      preLoaderRoute: typeof ApiMelhorEnvioConnectRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/mercado-pago/webhook': {
       id: '/api/mercado-pago/webhook'
       path: '/api/mercado-pago/webhook'
@@ -375,6 +415,8 @@ const rootRouteChildren: RootRouteChildren = {
   SobreRoute: SobreRoute,
   PCodigoRoute: PCodigoRouteWithChildren,
   PedidoCodigoRoute: PedidoCodigoRoute,
+  ApiMelhorEnvioCallbackRoute: ApiMelhorEnvioCallbackRoute,
+  ApiMelhorEnvioConnectRoute: ApiMelhorEnvioConnectRoute,
   ApiMercadoPagoWebhookRoute: ApiMercadoPagoWebhookRoute,
 }
 export const routeTree = rootRouteImport

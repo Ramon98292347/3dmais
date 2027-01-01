@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
+import { getMelhorEnvioAccessToken, userAgent } from "./melhorEnvio.server";
 
 const orderPayloadSchema = z.object({
   orderId: z.string().uuid(),
@@ -44,13 +45,13 @@ export const calculateShippingQuote = createServerFn({ method: "POST" })
     }).optional(),
   }).parse(input))
   .handler(async ({ data }) => {
-    const token = process.env["MELHOR_ENVIO_TOKEN"]?.trim().replace(/^Bearer\s+/i, "");
+    const token = await getMelhorEnvioAccessToken();
     const from = process.env["SHIPPING_ORIGIN_POSTAL_CODE"]?.replace(/\D/g, "") || "29140830";
     if (!token) return { success: false as const, error: "shipping_not_configured" as const };
     const packageData = data.package ?? { width: 18, height: 12, length: 12, weight: 0.3 };
     const response = await fetch("https://melhorenvio.com.br/api/v2/me/shipment/calculate", {
       method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "application/json", "User-Agent": "RF Tecnologia (contato@rftecnologia.com.br)" },
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "application/json", "User-Agent": userAgent() },
       body: JSON.stringify({ from: { postal_code: from }, to: { postal_code: data.cep }, products: [{ id: "catalogo", ...packageData, insurance_value: Math.max(data.subtotal, 0), quantity: data.quantity }] }),
       signal: AbortSignal.timeout(12_000),
     });
