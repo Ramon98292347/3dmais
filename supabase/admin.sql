@@ -100,6 +100,7 @@ grant insert, update, delete on table public.categories to authenticated;
 grant insert, update, delete on table public.products to authenticated;
 grant insert, update, delete on table public.product_images to authenticated;
 grant insert, update, delete on table public.product_options to authenticated;
+grant insert, update, delete on table public.product_variants to authenticated;
 
 drop policy if exists categories_admin_read on public.categories;
 create policy categories_admin_read on public.categories
@@ -160,6 +161,21 @@ create policy product_options_admin_update on public.product_options
   with check ((select public.is_catalog_admin()));
 drop policy if exists product_options_admin_delete on public.product_options;
 create policy product_options_admin_delete on public.product_options
+  for delete to authenticated using ((select public.is_catalog_admin()));
+
+drop policy if exists product_variants_admin_read on public.product_variants;
+create policy product_variants_admin_read on public.product_variants
+  for select to authenticated using ((select public.is_catalog_admin()));
+drop policy if exists product_variants_admin_insert on public.product_variants;
+create policy product_variants_admin_insert on public.product_variants
+  for insert to authenticated with check ((select public.is_catalog_admin()));
+drop policy if exists product_variants_admin_update on public.product_variants;
+create policy product_variants_admin_update on public.product_variants
+  for update to authenticated
+  using ((select public.is_catalog_admin()))
+  with check ((select public.is_catalog_admin()));
+drop policy if exists product_variants_admin_delete on public.product_variants;
+create policy product_variants_admin_delete on public.product_variants
   for delete to authenticated using ((select public.is_catalog_admin()));
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
