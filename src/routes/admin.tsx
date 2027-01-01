@@ -32,6 +32,7 @@ type ProductRow = {
   short_description: string;
   description: string;
   price: number | string;
+  cost_price: number | string;
   compare_at_price: number | string | null;
   is_active: boolean;
   track_stock: boolean;
@@ -129,6 +130,7 @@ type VariantDraft = {
   compareAtPrice: string;
   shopeeId: string;
   shopeeUrl: string;
+  stockQuantity: string;
 };
 type ProductDraft = {
   categoryId: string;
@@ -137,6 +139,7 @@ type ProductDraft = {
   shortDescription: string;
   description: string;
   price: string;
+  costPrice: string;
   compareAtPrice: string;
   promotionActive: boolean;
   badge: string;
@@ -160,6 +163,7 @@ const emptyProduct: ProductDraft = {
   shortDescription: "",
   description: "",
   price: "",
+  costPrice: "0",
   compareAtPrice: "",
   promotionActive: false,
   badge: "",
@@ -580,6 +584,7 @@ function AdminPage() {
       shortDescription: product.short_description,
       description: product.description,
       price: String(product.price),
+      costPrice: String(product.cost_price ?? 0),
       compareAtPrice: product.compare_at_price == null ? "" : String(product.compare_at_price),
       promotionActive: Number(product.compare_at_price) > Number(product.price),
       badge: product.badge ?? "",
@@ -620,7 +625,7 @@ function AdminPage() {
         );
         void database
           .from("product_variants")
-          .select("name,color,price,compare_at_price,shopee_id,shopee_url")
+          .select("name,color,price,compare_at_price,shopee_id,shopee_url,stock_quantity")
           .eq("product_id", product.id)
           .order("sort_order")
           .then(({ data }) => {
@@ -631,6 +636,7 @@ function AdminPage() {
               compareAtPrice: variant.compare_at_price == null ? "" : String(variant.compare_at_price),
               shopeeId: variant.shopee_id ?? "",
               shopeeUrl: variant.shopee_url ?? "",
+              stockQuantity: String(variant.stock_quantity ?? 0),
             })));
           })
           .finally(() => setLoadingOptions(false));
@@ -660,11 +666,15 @@ function AdminPage() {
       return;
     }
     const productPrice = parseMoney(draft.price);
+    const costPrice = parseMoney(draft.costPrice);
     const compareAtPrice = parseMoney(draft.compareAtPrice);
     if (!Number.isFinite(productPrice) || productPrice < 0) {
       setPageError("Informe um preço atual válido, por exemplo: 99,99.");
       setBusy(false);
       return;
+    }
+    if (!Number.isFinite(costPrice) || costPrice < 0) {
+      setPageError("Informe um custo válido para calcular o lucro."); setBusy(false); return;
     }
     if (draft.promotionActive && (!Number.isFinite(compareAtPrice) || compareAtPrice <= productPrice)) {
       setPageError(`O preço anterior precisa ser maior que o preço atual (R$ ${productPrice.toFixed(2).replace(".", ",")}).`);
@@ -703,6 +713,7 @@ function AdminPage() {
       short_description: draft.shortDescription.trim(),
       description: draft.description.trim(),
       price: productPrice,
+      cost_price: costPrice,
       compare_at_price: draft.promotionActive ? compareAtPrice : null,
       is_active: draft.active,
       track_stock: draft.trackStock,
@@ -788,6 +799,7 @@ function AdminPage() {
           compare_at_price: variant.compareAtPrice.trim() ? parseMoney(variant.compareAtPrice) : null,
           shopee_id: variant.shopeeId.trim() || null,
           shopee_url: variant.shopeeUrl.trim() || null,
+          stock_quantity: Math.max(0, Math.floor(Number(variant.stockQuantity) || 0)),
           sort_order: index,
         }));
       if (variants.length) {
@@ -858,6 +870,10 @@ function AdminPage() {
   const approvedOrders = orders.filter((order) => order.payment_status === "approved");
   const pendingOrders = orders.filter((order) => order.payment_status !== "approved");
   const approvedRevenue = approvedOrders.reduce((total, order) => total + Number(order.subtotal), 0);
+  const estimatedProfit = approvedOrders.reduce((total, order) => total + order.items.reduce((lineTotal, item) => {
+    const product = products.find((candidate) => candidate.id === item.productId);
+    return lineTotal + Number(item.subtotal) - (Number(product?.cost_price ?? 0) * item.quantity);
+  }, 0), 0);
   const lowStockCount = products.filter((product) => product.track_stock && product.stock_quantity <= product.low_stock_threshold).length;
 
   if (!authReady || !bootstrapChecked || checkingAdmin) {
@@ -1116,6 +1132,7 @@ function AdminPage() {
         <section className="lg:col-span-2 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <div className="rounded-2xl border bg-card p-5 shadow-sm"><div className="flex items-center justify-between"><span className="text-sm text-muted-foreground">Produtos cadastrados</span><Box size={18} className="text-primary" /></div><strong className="mt-2 block text-2xl">{products.length}</strong><p className="text-xs text-muted-foreground">{products.filter((product) => product.is_active).length} publicados</p></div>
           <div className="rounded-2xl border bg-card p-5 shadow-sm"><div className="flex items-center justify-between"><span className="text-sm text-muted-foreground">Pedidos aprovados</span><ShoppingCart size={18} className="text-emerald-600" /></div><strong className="mt-2 block text-2xl">{approvedOrders.length}</strong><p className="text-xs text-muted-foreground">{money(approvedRevenue)} recebidos</p></div>
+          <div className="rounded-2xl border bg-card p-5 shadow-sm"><div className="flex items-center justify-between"><span className="text-sm text-muted-foreground">Lucro estimado</span><TrendingUp size={18} className="text-emerald-600" /></div><strong className="mt-2 block text-2xl text-emerald-700">{money(estimatedProfit)}</strong><p className="text-xs text-muted-foreground">Receita aprovada menos custo cadastrado</p></div>
           <div className="rounded-2xl border bg-card p-5 shadow-sm"><div className="flex items-center justify-between"><span className="text-sm text-muted-foreground">Estoque baixo</span><AlertTriangle size={18} className="text-amber-600" /></div><strong className="mt-2 block text-2xl">{lowStockCount}</strong><p className="text-xs text-muted-foreground">Produtos precisam de reposição</p></div>
           <div className="rounded-2xl border bg-card p-5 shadow-sm"><div className="flex items-center justify-between"><span className="text-sm text-muted-foreground">Pedidos recentes</span><TrendingUp size={18} className="text-primary" /></div><strong className="mt-2 block text-2xl">{orders.length}</strong><p className="text-xs text-muted-foreground">Últimos 100 pedidos</p></div>
         </section>
@@ -1163,6 +1180,12 @@ function AdminPage() {
               <label className="space-y-2 text-sm font-medium">Preço (R$) *
                 <Input type="number" min="0" step="0.01" required value={draft.price} onChange={(event) => setDraft({ ...draft, price: event.target.value })} />
               </label>
+              <label className="space-y-2 text-sm font-medium">Custo estimado (R$)
+                <Input type="number" min="0" step="0.01" value={draft.costPrice} onChange={(event) => setDraft({ ...draft, costPrice: event.target.value })} />
+                <span className="block text-xs font-normal text-muted-foreground">Usado apenas no cálculo de lucro do painel.</span>
+              </label>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2 rounded-lg border p-3">
                 <label className="flex items-center gap-2 text-sm font-medium">
                   <input type="checkbox" checked={draft.promotionActive} onChange={(event) => setDraft({ ...draft, promotionActive: event.target.checked })} />
@@ -1224,7 +1247,7 @@ function AdminPage() {
             <div className="rounded-xl border p-4">
               <div className="mb-3 flex items-center justify-between gap-2">
                 <div><h3 className="font-medium">Variações e cores</h3><p className="text-xs text-muted-foreground">Cada variação pode ter preço e link próprio da Shopee.</p></div>
-                <Button type="button" variant="outline" size="sm" onClick={() => setVariantDrafts([...variantDrafts, { name: "", color: "", price: draft.price, compareAtPrice: "", shopeeId: "", shopeeUrl: "" }])}><Plus size={15} /> Adicionar</Button>
+                <Button type="button" variant="outline" size="sm" onClick={() => setVariantDrafts([...variantDrafts, { name: "", color: "", price: draft.price, compareAtPrice: "", shopeeId: "", shopeeUrl: "", stockQuantity: "0" }])}><Plus size={15} /> Adicionar</Button>
               </div>
               <div className="space-y-3">
                 {variantDrafts.map((variant, index) => (
@@ -1233,6 +1256,7 @@ function AdminPage() {
                     <Input placeholder="Cor (ex.: Azul)" value={variant.color} onChange={(event) => setVariantDrafts(variantDrafts.map((item, i) => i === index ? { ...item, color: event.target.value } : item))} />
                     <Input type="number" min="0" step="0.01" placeholder="Preço" value={variant.price} onChange={(event) => setVariantDrafts(variantDrafts.map((item, i) => i === index ? { ...item, price: event.target.value } : item))} />
                     <Input type="number" min="0" step="0.01" placeholder="Preço anterior (opcional)" value={variant.compareAtPrice} onChange={(event) => setVariantDrafts(variantDrafts.map((item, i) => i === index ? { ...item, compareAtPrice: event.target.value } : item))} />
+                    <Input type="number" min="0" step="1" placeholder="Estoque desta variação" value={variant.stockQuantity} onChange={(event) => setVariantDrafts(variantDrafts.map((item, i) => i === index ? { ...item, stockQuantity: event.target.value } : item))} />
                     <Input placeholder="ID da Shopee (opcional)" value={variant.shopeeId} onChange={(event) => setVariantDrafts(variantDrafts.map((item, i) => i === index ? { ...item, shopeeId: event.target.value } : item))} />
                     <Input className="sm:col-span-2" placeholder="Link da Shopee desta variação" value={variant.shopeeUrl} onChange={(event) => setVariantDrafts(variantDrafts.map((item, i) => i === index ? { ...item, shopeeUrl: event.target.value } : item))} />
                     <Button className="justify-self-end" type="button" size="icon" variant="ghost" aria-label="Remover variação" onClick={() => setVariantDrafts(variantDrafts.filter((_, i) => i !== index))}><Trash2 size={16} /></Button>

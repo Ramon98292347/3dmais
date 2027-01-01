@@ -1,8 +1,9 @@
 import type { CartItem, CustomerData, OrderPayload } from "../catalog/types";
 import { cartTotal, variantLabel } from "../cart/cartLogic";
-import { createMercadoPagoPreference, submitOrderToWebhook } from "./checkout.functions";
+import { calculateShippingQuote, createMercadoPagoPreference, submitOrderToWebhook } from "./checkout.functions";
 
 export { createMercadoPagoPreference } from "./checkout.functions";
+export { calculateShippingQuote } from "./checkout.functions";
 
 export interface PostalAddress {
   address: string;
@@ -61,6 +62,7 @@ export function createOrderPayload(
     customer,
     items: items.map((item) => ({
       productId: item.product.id,
+      ...(item.variantId ? { variantId: item.variantId } : {}),
       name: item.product.name,
       quantity: item.quantity,
       unitPrice: item.product.price,

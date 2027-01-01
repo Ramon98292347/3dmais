@@ -12,6 +12,7 @@ type ProductRow = {
   short_description: string;
   description: string;
   price: number | string;
+  stock_quantity?: number;
   compare_at_price: number | string | null;
   is_active: boolean;
   is_featured: boolean;
@@ -132,6 +133,7 @@ async function fetchProducts(): Promise<Product[]> {
       name: variant.name,
       ...(variant.color ? { color: variant.color } : {}),
       price: Number(variant.price),
+      ...(variant.stock_quantity == null ? {} : { stockQuantity: Number(variant.stock_quantity) }),
       ...(variant.compare_at_price === null ? {} : { compareAtPrice: Number(variant.compare_at_price) }),
       ...(variant.shopee_id ? { shopeeId: variant.shopee_id } : {}),
       ...(variant.shopee_url ? { shopeeUrl: variant.shopee_url } : {}),

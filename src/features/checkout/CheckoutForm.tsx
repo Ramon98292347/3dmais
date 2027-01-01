@@ -16,6 +16,7 @@ import { money } from "../catalog/catalogService";
 import {
   createOrderPayload,
   createMercadoPagoPreference,
+  calculateShippingQuote,
   checkoutService,
   composeOrderNotes,
   lookupPostalCode,
@@ -55,6 +56,7 @@ export function CheckoutForm({ onBack, onClose }: { onBack: () => void; onClose:
   const cart = useCart();
   const sendOrder = useServerFn(checkoutService.submitOrder);
   const createPreference = useServerFn(createMercadoPagoPreference);
+  const quoteShipping = useServerFn(calculateShippingQuote);
   const [customer, setCustomer] = useState<CustomerData>({
     name: "",
     whatsapp: "",
@@ -78,6 +80,9 @@ export function CheckoutForm({ onBack, onClose }: { onBack: () => void; onClose:
     "idle" | "loading" | "success" | "not-found" | "failed"
   >("idle");
   const [profileFound, setProfileFound] = useState(false);
+  const [shippingQuote, setShippingQuote] = useState<{ name: string; price: number; deliveryTime: number | null } | null>(null);
+  const [shippingBusy, setShippingBusy] = useState(false);
+  const [shippingError, setShippingError] = useState("");
   useEffect(() => {
     const digits = customer.whatsapp.replace(/\D/g, "");
     setProfileFound(false);
@@ -145,7 +150,16 @@ export function CheckoutForm({ onBack, onClose }: { onBack: () => void; onClose:
     e.preventDefault();
     const found = validateCustomer(customer);
     setErrors(found);
-    if (!Object.keys(found).length) setStage("review");
+    if (!Object.keys(found).length) { setStage("review"); if (customer.cep.replace(/\D/g, "").length === 8 && !shippingQuote) void loadShippingQuote(); }
+  };
+  const loadShippingQuote = async () => {
+    setShippingBusy(true); setShippingError("");
+    try {
+      const result = await quoteShipping({ data: { cep: customer.cep.replace(/\D/g, ""), subtotal: cart.subtotal, quantity: cart.items.reduce((sum, item) => sum + item.quantity, 0) } });
+      if (result.success) setShippingQuote(result.options[0] ?? null);
+      else setShippingError(result.error === "shipping_not_configured" ? "O frete será confirmado pelo atendimento." : "Não foi possível calcular o frete agora.");
+    } catch { setShippingError("Não foi possível calcular o frete agora."); }
+    finally { setShippingBusy(false); }
   };
   const submit = async () => {
     setBusy(true);
@@ -408,7 +422,7 @@ export function CheckoutForm({ onBack, onClose }: { onBack: () => void; onClose:
         )}
         <div className="shipping-note">
           <PackageCheck />
-          <p>O valor do frete e demais detalhes serão confirmados após o recebimento do pedido.</p>
+          <div><p>{shippingBusy ? "Calculando frete…" : shippingQuote ? `${shippingQuote.name}: ${money(shippingQuote.price)}${shippingQuote.deliveryTime ? ` · até ${shippingQuote.deliveryTime} dias úteis` : ""}` : "O frete será calculado pelo CEP informado."}</p>{shippingError && <small>{shippingError}</small>}{!shippingQuote && !shippingBusy && customer.cep.replace(/\D/g, "").length === 8 && <button type="button" className="font-semibold text-primary" onClick={() => void loadShippingQuote()}>Calcular agora</button>}</div>
         </div>
         {submitError && (
           <p role="alert" className="field-error">

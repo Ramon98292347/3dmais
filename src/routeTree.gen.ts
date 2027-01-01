@@ -14,6 +14,7 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as CatalogoRouteImport } from './routes/catalogo'
 import { Route as CategoriasRouteImport } from './routes/categorias'
 import { Route as ContatoRouteImport } from './routes/contato'
+import { Route as MeusPedidosRouteImport } from './routes/meus-pedidos'
 import { Route as NfcRouteImport } from './routes/nfc'
 import { Route as SobreRouteImport } from './routes/sobre'
 import { Route as AdminNfcRouteImport } from './routes/admin.nfc'
@@ -47,6 +48,11 @@ const CategoriasRoute = CategoriasRouteImport.update({
 const ContatoRoute = ContatoRouteImport.update({
   id: '/contato',
   path: '/contato',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MeusPedidosRoute = MeusPedidosRouteImport.update({
+  id: '/meus-pedidos',
+  path: '/meus-pedidos',
   getParentRoute: () => rootRouteImport,
 } as any)
 const NfcRoute = NfcRouteImport.update({
@@ -101,6 +107,7 @@ export interface FileRoutesByFullPath {
   '/catalogo': typeof CatalogoRouteWithChildren
   '/categorias': typeof CategoriasRoute
   '/contato': typeof ContatoRoute
+  '/meus-pedidos': typeof MeusPedidosRoute
   '/nfc': typeof NfcRoute
   '/sobre': typeof SobreRoute
   '/admin/nfc': typeof AdminNfcRoute
@@ -116,6 +123,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRouteWithChildren
   '/categorias': typeof CategoriasRoute
   '/contato': typeof ContatoRoute
+  '/meus-pedidos': typeof MeusPedidosRoute
   '/nfc': typeof NfcRoute
   '/sobre': typeof SobreRoute
   '/admin/nfc': typeof AdminNfcRoute
@@ -133,6 +141,7 @@ export interface FileRoutesById {
   '/catalogo': typeof CatalogoRouteWithChildren
   '/categorias': typeof CategoriasRoute
   '/contato': typeof ContatoRoute
+  '/meus-pedidos': typeof MeusPedidosRoute
   '/nfc': typeof NfcRoute
   '/sobre': typeof SobreRoute
   '/admin/nfc': typeof AdminNfcRoute
@@ -151,6 +160,7 @@ export interface FileRouteTypes {
     | '/catalogo'
     | '/categorias'
     | '/contato'
+    | '/meus-pedidos'
     | '/nfc'
     | '/sobre'
     | '/admin/nfc'
@@ -166,6 +176,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/categorias'
     | '/contato'
+    | '/meus-pedidos'
     | '/nfc'
     | '/sobre'
     | '/admin/nfc'
@@ -182,6 +193,7 @@ export interface FileRouteTypes {
     | '/catalogo'
     | '/categorias'
     | '/contato'
+    | '/meus-pedidos'
     | '/nfc'
     | '/sobre'
     | '/admin/nfc'
@@ -199,6 +211,7 @@ export interface RootRouteChildren {
   CatalogoRoute: typeof CatalogoRouteWithChildren
   CategoriasRoute: typeof CategoriasRoute
   ContatoRoute: typeof ContatoRoute
+  MeusPedidosRoute: typeof MeusPedidosRoute
   NfcRoute: typeof NfcRoute
   SobreRoute: typeof SobreRoute
   PCodigoRoute: typeof PCodigoRouteWithChildren
@@ -241,6 +254,13 @@ declare module '@tanstack/react-router' {
       path: '/contato'
       fullPath: '/contato'
       preLoaderRoute: typeof ContatoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/meus-pedidos': {
+      id: '/meus-pedidos'
+      path: '/meus-pedidos'
+      fullPath: '/meus-pedidos'
+      preLoaderRoute: typeof MeusPedidosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/nfc': {
@@ -350,6 +370,7 @@ const rootRouteChildren: RootRouteChildren = {
   CatalogoRoute: CatalogoRouteWithChildren,
   CategoriasRoute: CategoriasRoute,
   ContatoRoute: ContatoRoute,
+  MeusPedidosRoute: MeusPedidosRoute,
   NfcRoute: NfcRoute,
   SobreRoute: SobreRoute,
   PCodigoRoute: PCodigoRouteWithChildren,

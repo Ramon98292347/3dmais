@@ -29,6 +29,9 @@ export function Header() {
       <Link to="/sobre" activeProps={{ className: "nav-active" }} onClick={() => setMenu(false)}>
         Sobre nós
       </Link>
+      <Link to="/meus-pedidos" activeProps={{ className: "nav-active" }} onClick={() => setMenu(false)}>
+        Meus pedidos
+      </Link>
       <Link to="/contato" activeProps={{ className: "nav-active" }} onClick={() => setMenu(false)}>
         Contato <ArrowUpRight size={13} />
       </Link>

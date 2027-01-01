@@ -17,6 +17,7 @@ const orderPayloadSchema = z.object({
   }),
   items: z.array(z.object({
     productId: z.string().min(1).max(100),
+    variantId: z.string().uuid().optional(),
     name: z.string().trim().min(1).max(160),
     quantity: z.number().int().min(1).max(99),
     unitPrice: z.number().finite().min(0).max(10_000_000),
@@ -29,6 +30,28 @@ const orderPayloadSchema = z.object({
 });
 
 const database = supabase as unknown as SupabaseClient;
+
+export const calculateShippingQuote = createServerFn({ method: "POST" })
+  .validator((input: unknown) => z.object({
+    cep: z.string().regex(/^\d{8}$/),
+    subtotal: z.number().finite().min(0),
+    quantity: z.number().int().min(1).max(25),
+  }).parse(input))
+  .handler(async ({ data }) => {
+    const token = process.env["MELHOR_ENVIO_TOKEN"]?.trim();
+    const from = process.env["SHIPPING_ORIGIN_POSTAL_CODE"]?.replace(/\D/g, "") || "29140830";
+    if (!token) return { success: false as const, error: "shipping_not_configured" as const };
+    const response = await fetch("https://melhorenvio.com.br/api/v2/me/shipment/calculate", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "application/json", "User-Agent": "RF Tecnologia (contato@rftecnologia.com.br)" },
+      body: JSON.stringify({ from: { postal_code: from }, to: { postal_code: data.cep }, products: [{ id: "catalogo", width: 18, height: 12, length: 12, weight: 0.3, insurance_value: Math.max(data.subtotal, 0), quantity: data.quantity }] }),
+      signal: AbortSignal.timeout(12_000),
+    });
+    if (!response.ok) return { success: false as const, error: "shipping_unavailable" as const };
+    const rows = (await response.json()) as { id?: number; name?: string; price?: string | number; delivery_time?: number; error?: string }[];
+    const options = rows.filter((row) => Number(row.price) >= 0).map((row) => ({ id: String(row.id ?? row.name ?? "shipping"), name: row.name ?? "Melhor Envio", price: Number(row.price), deliveryTime: row.delivery_time ?? null })).sort((a, b) => a.price - b.price).slice(0, 3);
+    return options.length ? { success: true as const, options } : { success: false as const, error: "shipping_unavailable" as const };
+  });
 
 export const submitOrderToWebhook = createServerFn({ method: "POST" })
   .validator((input: unknown) => {
@@ -59,6 +82,20 @@ export const submitOrderToWebhook = createServerFn({ method: "POST" })
     if (recordError) {
       console.error("Falha ao registrar o pedido no histórico.", recordError.code, recordError.message);
       return { success: false, error: "history_unavailable" as const };
+    }
+
+    const notificationUrl = process.env["ORDER_NOTIFICATION_WEBHOOK_URL"]?.trim();
+    if (notificationUrl) {
+      try {
+        await fetch(notificationUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ event: "new_order", orderId: data.orderId, customer: data.customer, items: data.items, subtotal: data.subtotal }),
+          signal: AbortSignal.timeout(8_000),
+        });
+      } catch (error) {
+        console.error("Não foi possível enviar a notificação do pedido.", error);
+      }
     }
 
     return { success: true, orderId: data.orderId };

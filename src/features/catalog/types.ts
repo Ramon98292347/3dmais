@@ -18,6 +18,7 @@ export interface ProductVariant {
   name: string;
   color?: string;
   price: number;
+  stockQuantity?: number;
   compareAtPrice?: number;
   shopeeId?: string;
   shopeeUrl?: string;
@@ -69,6 +70,7 @@ export interface OrderPayload {
   customer: CustomerData;
   items: {
     productId: string;
+    variantId?: string;
     name: string;
     quantity: number;
     unitPrice: number;

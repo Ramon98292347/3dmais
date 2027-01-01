@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="RF Tecnologia">
+  <rect width="512" height="512" rx="112" fill="#3861d8"/>
+  <path d="M143 302c42-12 68-38 78-78 7-28 21-51 42-69 10-9 26-2 27 12l2 35 43-27c11-7 25 3 23 16l-7 49 36 1c15 1 21 18 10 28-23 20-50 31-81 32-30 1-57 12-78 33l-27 27c-17 17-42 17-59 0-15-15-17-40-9-59z" fill="#fff"/>
+  <path d="M238 332h133M304 266l-66 66" stroke="#dbe5ff" stroke-width="22" stroke-linecap="round"/>
+  <circle cx="382" cy="129" r="18" fill="#fff"/><path d="M382 91v76M344 129h76" stroke="#fff" stroke-width="12" stroke-linecap="round"/>
+</svg>
