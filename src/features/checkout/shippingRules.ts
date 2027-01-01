@@ -4,6 +4,11 @@ export const shippingPackages = {
   lamp: { width: 25, height: 25, length: 35, weight: 0.2 },
 } as const;
 
+export function shippingPackageForProduct(name: string, category?: string) {
+  const text = `${name} ${category ?? ""}`.toLocaleLowerCase("pt-BR");
+  return text.includes("lumin") ? shippingPackages.lamp : shippingPackages.penHolder;
+}
+
 export type ShippingPackage = keyof typeof shippingPackages;
 
 export function shippingPostalCode(value: string): string | null {

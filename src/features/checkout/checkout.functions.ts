@@ -36,15 +36,22 @@ export const calculateShippingQuote = createServerFn({ method: "POST" })
     cep: z.string().regex(/^\d{8}$/),
     subtotal: z.number().finite().min(0),
     quantity: z.number().int().min(1).max(25),
+    package: z.object({
+      width: z.number().finite().positive().max(200),
+      height: z.number().finite().positive().max(200),
+      length: z.number().finite().positive().max(200),
+      weight: z.number().finite().positive().max(30),
+    }).optional(),
   }).parse(input))
   .handler(async ({ data }) => {
     const token = process.env["MELHOR_ENVIO_TOKEN"]?.trim();
     const from = process.env["SHIPPING_ORIGIN_POSTAL_CODE"]?.replace(/\D/g, "") || "29140830";
     if (!token) return { success: false as const, error: "shipping_not_configured" as const };
+    const packageData = data.package ?? { width: 18, height: 12, length: 12, weight: 0.3 };
     const response = await fetch("https://melhorenvio.com.br/api/v2/me/shipment/calculate", {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "application/json", "User-Agent": "RF Tecnologia (contato@rftecnologia.com.br)" },
-      body: JSON.stringify({ from: { postal_code: from }, to: { postal_code: data.cep }, products: [{ id: "catalogo", width: 18, height: 12, length: 12, weight: 0.3, insurance_value: Math.max(data.subtotal, 0), quantity: data.quantity }] }),
+      body: JSON.stringify({ from: { postal_code: from }, to: { postal_code: data.cep }, products: [{ id: "catalogo", ...packageData, insurance_value: Math.max(data.subtotal, 0), quantity: data.quantity }] }),
       signal: AbortSignal.timeout(12_000),
     });
     if (!response.ok) return { success: false as const, error: "shipping_unavailable" as const };

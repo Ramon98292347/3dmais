@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
 import {
   ChevronLeft,
@@ -11,6 +12,8 @@ import {
   ZoomIn,
   X,
   ExternalLink,
+  MapPin,
+  Truck,
 } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { toast } from "sonner";
@@ -19,6 +22,8 @@ import type { Product } from "./types";
 import { money } from "./catalogService";
 import { QuantitySelector, ProductPhoto } from "./controls";
 import { useCart } from "../cart/CartProvider";
+import { calculateShippingQuote } from "../checkout/checkoutService";
+import { shippingPackageForProduct } from "../checkout/shippingRules";
 export function ProductGallery({ product }: { product: Product }) {
   const [index, setIndex] = useState(0);
   const [zoom, setZoom] = useState(false);
@@ -131,11 +136,16 @@ export function ProductGallery({ product }: { product: Product }) {
 }
 export function ProductDetails({ product }: { product: Product }) {
   const cart = useCart();
+  const quoteShipping = useServerFn(calculateShippingQuote);
   const [quantity, setQuantity] = useState(1);
   const [variantId, setVariantId] = useState(product.variants[0]?.id ?? "");
   const selectedVariant = product.variants.find((variant) => variant.id === variantId);
   const currentPrice = selectedVariant?.price ?? product.price;
   const currentShopeeUrl = selectedVariant?.shopeeUrl ?? product.shopeeUrl;
+  const [shippingCep, setShippingCep] = useState("");
+  const [shippingBusy, setShippingBusy] = useState(false);
+  const [shippingError, setShippingError] = useState("");
+  const [shippingOptions, setShippingOptions] = useState<{ name: string; price: number; deliveryTime: number | null }[]>([]);
   const [options, setOptions] = useState<Record<string, string>>(() =>
     Object.fromEntries(
       product.options.filter((o) => o.type === "select").map((o) => [o.id, o.values?.[0] || ""]),
@@ -148,6 +158,36 @@ export function ProductDetails({ product }: { product: Product }) {
       return;
     }
     cart.add(product, quantity, options, selectedVariant?.id);
+  };
+  const calculateProductShipping = async () => {
+    const cep = shippingCep.replace(/\D/g, "");
+    if (cep.length !== 8) {
+      setShippingError("Digite um CEP válido com 8 números.");
+      setShippingOptions([]);
+      return;
+    }
+    setShippingBusy(true);
+    setShippingError("");
+    try {
+      const result = await quoteShipping({
+        data: {
+          cep,
+          subtotal: currentPrice * quantity,
+          quantity,
+          package: shippingPackageForProduct(product.name, product.category),
+        },
+      });
+      if (result.success) setShippingOptions(result.options);
+      else {
+        setShippingOptions([]);
+        setShippingError(result.error === "shipping_not_configured" ? "O frete ainda não está configurado." : "Não foi possível calcular o frete agora.");
+      }
+    } catch {
+      setShippingOptions([]);
+      setShippingError("Não foi possível calcular o frete agora.");
+    } finally {
+      setShippingBusy(false);
+    }
   };
   return (
     <main className="container details-page">
@@ -221,6 +261,16 @@ export function ProductDetails({ product }: { product: Product }) {
               <ShoppingBag /> Quero comprar
             </Button>
           </div>
+          <section className="product-shipping-quote" aria-label="Calcular frete">
+            <div className="product-shipping-title"><Truck size={19} /> Calcule o frete para sua região</div>
+            <div className="product-shipping-form">
+              <label className="sr-only" htmlFor="product-shipping-cep">CEP de entrega</label>
+              <div className="product-shipping-input"><MapPin size={17} /><input id="product-shipping-cep" inputMode="numeric" maxLength={9} placeholder="Digite seu CEP" value={shippingCep} onChange={(event) => setShippingCep(event.target.value.replace(/\D/g, "").slice(0, 8).replace(/^(\d{5})(\d)/, "$1-$2"))} /></div>
+              <Button type="button" variant="outline" onClick={() => void calculateProductShipping()} disabled={shippingBusy}>{shippingBusy ? "Calculando…" : "Calcular frete"}</Button>
+            </div>
+            {shippingError && <p className="product-shipping-error" role="alert">{shippingError}</p>}
+            {shippingOptions.length > 0 && <div className="product-shipping-results" aria-live="polite">{shippingOptions.map((option) => <div key={option.name}><span><strong>{option.name}</strong>{option.deliveryTime ? <small>Entrega em até {option.deliveryTime} dias úteis</small> : null}</span><strong>{money(option.price)}</strong></div>)}</div>}
+          </section>
           {currentShopeeUrl && (
             <a className="shopee-product-link" href={currentShopeeUrl} target="_blank" rel="noreferrer">
               <ExternalLink size={17} /> Compre na Shopee

@@ -1489,6 +1489,7 @@ img {
   flex: 1;
   height: 44px;
 }
+.product-shipping-quote{margin:24px 0;padding:18px;border:1px solid #dce7f4;border-radius:16px;background:#f8fbff}.product-shipping-title{display:flex;align-items:center;gap:8px;font-weight:700;color:#17335f;margin-bottom:12px}.product-shipping-form{display:flex;gap:10px}.product-shipping-input{display:flex;align-items:center;gap:8px;flex:1;border:1px solid #d6e1ef;border-radius:10px;background:#fff;padding:0 12px}.product-shipping-input input{width:100%;border:0;outline:0;padding:12px 0;font:inherit;background:transparent}.product-shipping-error{margin:10px 0 0;color:#c2413b;font-size:14px}.product-shipping-results{margin-top:12px;display:grid;gap:8px}.product-shipping-results>div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:10px;background:#fff;border:1px solid #e4ebf4}.product-shipping-results span{display:grid;gap:2px}.product-shipping-results small{color:#6b7d99}
 .shopee-product-link {
   display: inline-flex;
   align-items: center;
