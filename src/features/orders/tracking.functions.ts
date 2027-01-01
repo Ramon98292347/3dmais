@@ -7,7 +7,7 @@ const trackingCode = z.string().trim().min(6).max(32).transform((value) => value
 export type PublicOrderTracking = {
   tracking_code: string;
   created_at: string;
-  status: "received" | "processing" | "ready" | "shipped" | "completed" | "cancelled";
+  status: "received" | "paid" | "processing" | "ready" | "shipped" | "completed" | "cancelled";
   shipping_tracking_code?: string | null;
   customer_name: string;
   city: string;

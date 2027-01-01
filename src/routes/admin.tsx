@@ -49,7 +49,7 @@ type ProductRow = {
 type OrderRow = {
   order_id: string;
   created_at: string;
-  status: "received" | "processing" | "ready" | "shipped" | "completed" | "cancelled";
+  status: "received" | "paid" | "processing" | "ready" | "shipped" | "completed" | "cancelled";
   tracking_code?: string | null;
   shipping_tracking_code?: string | null;
   nfc_public_code?: string | null;
@@ -80,6 +80,7 @@ type OrderRow = {
 
 const orderStatusLabels: Record<OrderRow["status"], string> = {
   received: "Pedido recebido",
+  paid: "Pago",
   processing: "Em produção",
   ready: "Pedido pronto",
   shipped: "Pedido enviado",
@@ -89,6 +90,7 @@ const orderStatusLabels: Record<OrderRow["status"], string> = {
 
 const orderStatusClasses: Record<OrderRow["status"], string> = {
   received: "bg-slate-100 text-slate-700",
+  paid: "bg-amber-100 text-amber-700",
   processing: "bg-blue-100 text-blue-700",
   ready: "bg-emerald-100 text-emerald-700",
   shipped: "bg-violet-100 text-violet-700",
@@ -971,7 +973,7 @@ function AdminPage() {
             <div className="mt-4 grid gap-3 md:grid-cols-[minmax(0,1fr)_180px_180px]">
               <label className="relative block"><Search size={16} className="absolute left-3 top-3 text-muted-foreground" /><Input className="pl-9" placeholder="Buscar por cliente, WhatsApp ou pedido" value={orderQuery} onChange={(event) => setOrderQuery(event.target.value)} /></label>
               <select className="h-10 rounded-md border border-input bg-background px-3 text-sm" value={orderPayment} onChange={(event) => setOrderPayment(event.target.value as typeof orderPayment)}><option value="all">Todos pagamentos</option><option value="approved">Aprovados</option><option value="pending">Pendentes</option><option value="rejected">Recusados</option></select>
-              <select className="h-10 rounded-md border border-input bg-background px-3 text-sm" value={orderStatusFilter} onChange={(event) => setOrderStatusFilter(event.target.value as typeof orderStatusFilter)}><option value="all">Todos status</option><option value="received">Recebidos</option><option value="processing">Em produção</option><option value="ready">Prontos</option><option value="shipped">Enviados</option><option value="completed">Concluídos</option><option value="cancelled">Cancelados</option></select>
+              <select className="h-10 rounded-md border border-input bg-background px-3 text-sm" value={orderStatusFilter} onChange={(event) => setOrderStatusFilter(event.target.value as typeof orderStatusFilter)}><option value="all">Todos status</option><option value="received">Recebidos</option><option value="paid">Pagos</option><option value="processing">Em produção</option><option value="ready">Prontos</option><option value="shipped">Enviados</option><option value="completed">Concluídos</option><option value="cancelled">Cancelados</option></select>
             </div>
             <details className="mt-4 rounded-xl border bg-muted/20 p-4"><summary className="cursor-pointer text-sm font-semibold">Cadastrar pedido avulso</summary><form className="mt-4 grid gap-3 md:grid-cols-2" onSubmit={createManualOrder}><Input required placeholder="Nome do cliente" value={manualOrder.name} onChange={(event) => setManualOrder({ ...manualOrder, name: event.target.value })} /><Input required placeholder="WhatsApp" value={manualOrder.whatsapp} onChange={(event) => setManualOrder({ ...manualOrder, whatsapp: event.target.value })} /><Input required placeholder="Cidade" value={manualOrder.city} onChange={(event) => setManualOrder({ ...manualOrder, city: event.target.value })} /><Input required maxLength={2} placeholder="UF" value={manualOrder.state} onChange={(event) => setManualOrder({ ...manualOrder, state: event.target.value.toUpperCase() })} /><div className="md:col-span-2"><Input required list="admin-product-options" placeholder="Pesquisar produto vendido" value={manualOrder.item} onChange={(event) => { const item = event.target.value; const product = products.find((candidate) => candidate.name === item); setManualOrder((current) => ({ ...current, item, price: product ? String(Number(product.price)) : current.price })); }} /><datalist id="admin-product-options">{products.filter((product) => product.is_active).map((product) => <option key={product.id} value={product.name}>{money(Number(product.price))}</option>)}</datalist></div><Input required type="number" min="1" step="1" placeholder="Quantidade" value={manualOrder.quantity} onChange={(event) => setManualOrder({ ...manualOrder, quantity: event.target.value })} /><Input required type="number" min="0" step="0.01" placeholder="Preço total por unidade" value={manualOrder.price} onChange={(event) => setManualOrder({ ...manualOrder, price: event.target.value })} /><Button className="md:col-span-2" type="submit" disabled={busy}><Plus size={15} /> Cadastrar venda e gerar link</Button></form></details>
           </header>
@@ -991,7 +993,9 @@ function AdminPage() {
                   </span>
                   <select aria-label={`Status do pedido ${order.order_id.slice(0, 8)}`} className="h-9 rounded-md border border-input bg-background px-2 text-sm" value={order.status ?? "received"} onChange={(event) => void updateOrderStatus(order.order_id, event.target.value as OrderRow["status"])}>
                     {(order.status === "received"
-                      ? [["received", "Recebido"], ["processing", "Em produção"], ["cancelled", "Cancelado"]]
+                      ? [["received", "Recebido"], ["paid", "Pago"], ["processing", "Em produção"], ["cancelled", "Cancelado"]]
+                      : order.status === "paid"
+                      ? [["paid", "Pago"], ["processing", "Em produção"], ["cancelled", "Cancelado"]]
                       : order.status === "processing"
                       ? [["processing", "Em produção"], ["ready", "Pronto"], ["shipped", "Enviado"], ["cancelled", "Cancelado"]]
                         : order.status === "ready"

@@ -12,7 +12,7 @@ create table if not exists public.catalog_orders (
   subtotal numeric(12, 2) not null check (subtotal >= 0),
   tracking_code text unique,
   status text not null default 'received'
-    check (status in ('received', 'processing', 'ready', 'shipped', 'completed', 'cancelled'))
+    check (status in ('received', 'paid', 'processing', 'ready', 'shipped', 'completed', 'cancelled'))
 );
 
 -- Também atualiza instalações anteriores sem substituir pedidos existentes.
@@ -32,7 +32,7 @@ create unique index if not exists catalog_orders_tracking_code_idx
 
 alter table public.catalog_orders drop constraint if exists catalog_orders_status_check;
 alter table public.catalog_orders add constraint catalog_orders_status_check
-  check (status in ('received', 'processing', 'ready', 'shipped', 'completed', 'cancelled'));
+  check (status in ('received', 'paid', 'processing', 'ready', 'shipped', 'completed', 'cancelled'));
 
 do $$
 begin
@@ -43,7 +43,7 @@ begin
   ) then
     alter table public.catalog_orders
       add constraint catalog_orders_status_check
-      check (status in ('received', 'processing', 'ready', 'shipped', 'completed', 'cancelled'));
+      check (status in ('received', 'paid', 'processing', 'ready', 'shipped', 'completed', 'cancelled'));
   end if;
 end;
 $$;

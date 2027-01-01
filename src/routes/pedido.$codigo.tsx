@@ -13,12 +13,13 @@ export const Route = createFileRoute("/pedido/$codigo")({
 
 const steps: { status: PublicOrderTracking["status"]; label: string; icon: typeof Package }[] = [
   { status: "received", label: "Pedido recebido", icon: Clock3 },
+  { status: "paid", label: "Pago", icon: CheckCircle2 },
   { status: "processing", label: "Em produção", icon: Package },
   { status: "ready", label: "Pedido pronto", icon: CheckCircle2 },
   { status: "shipped", label: "Enviado", icon: Truck },
   { status: "completed", label: "Concluído", icon: Sparkles },
 ];
-const orderIndex: Record<string, number> = { received: 0, processing: 1, ready: 2, shipped: 3, completed: 4 };
+const orderIndex: Record<string, number> = { received: 0, paid: 1, processing: 2, ready: 3, shipped: 4, completed: 5 };
 
 function OrderTrackingPage() {
   const initialOrder = Route.useLoaderData();

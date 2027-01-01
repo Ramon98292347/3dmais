@@ -70,6 +70,10 @@ begin
   set payment_status = normalized_status,
       mercado_pago_payment_id = p_payment_id,
       payment_status_detail = left(coalesce(p_payment_status_detail, ''), 120),
+      status = case
+        when normalized_status = 'approved' and status = 'received' then 'paid'
+        else status
+      end,
       paid_at = case when normalized_status = 'approved' then coalesce(paid_at, now()) else paid_at end
   where order_id = p_order_id;
 
