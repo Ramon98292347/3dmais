@@ -45,10 +45,83 @@ export const calculateShippingQuote = createServerFn({ method: "POST" })
     }).optional(),
   }).parse(input))
   .handler(async ({ data }) => {
-    const token = await getMelhorEnvioAccessToken();
+    const cepCertoConsumptionKey = process.env["CEPCERTO_CONSUMPTION_KEY"]?.trim();
+    const cepCertoToken = process.env["CEPCERTO_POSTAGE_TOKEN"]?.trim();
     const from = process.env["SHIPPING_ORIGIN_POSTAL_CODE"]?.replace(/\D/g, "") || "29140830";
-    if (!token) return { success: false as const, error: "shipping_not_configured" as const };
     const packageData = data.package ?? { width: 18, height: 12, length: 12, weight: 0.3 };
+
+    if (cepCertoConsumptionKey) {
+      const weightGrams = Math.max(1, Math.round(packageData.weight * 1000));
+      const endpoint = [from, data.cep, weightGrams, packageData.height, packageData.width, packageData.length, cepCertoConsumptionKey].join("/");
+      const response = await fetch(`https://cepcerto.com/ws/json-frete/${endpoint}`, { signal: AbortSignal.timeout(12_000) });
+      const payload = await response.json().catch(() => null) as Record<string, string | number | null> | null;
+      if (!response.ok || !payload || payload.erro || payload.status === "erro") {
+        console.error("CepCerto não consultou o frete balcão.", response.status, payload);
+        const hasNoConsumptionPlan = /plano ativo para consumo/i.test(String(payload?.mensagem ?? ""));
+        if (!cepCertoToken || !hasNoConsumptionPlan) {
+          return { success: false as const, error: response.status === 401 || response.status === 403 ? "shipping_unauthorized" as const : "shipping_unavailable" as const };
+        }
+        // Sem plano de consumo, continua usando a cotação operacional abaixo.
+      } else {
+        const parsePrice = (value: string | number | null | undefined) => {
+          if (value === null || value === undefined || value === "") return null;
+          const price = Number(String(value).replace(".", "").replace(",", "."));
+          return Number.isFinite(price) ? price : null;
+        };
+        const options = [
+          ["PAC", payload.valorpac_desconto_cepcerto ?? payload.valorpac, payload.prazopac],
+          ["SEDEX", payload.valorsedex_desconto_cepcerto ?? payload.valorsedex, payload.prazosedex],
+          ["Mini Envios", payload.valorminienvios_cepcerto, payload.prazominienvios_cepcerto],
+        ].flatMap(([name, rawPrice, deliveryTime]) => {
+          const price = parsePrice(rawPrice);
+          return price === null ? [] : [{ id: String(name).toLowerCase().replace(/\s+/g, "-"), name: String(name), price, deliveryTime: deliveryTime ?? null }];
+        }).sort((a, b) => a.price - b.price);
+        return options.length ? { success: true as const, options } : { success: false as const, error: "shipping_unavailable" as const };
+      }
+    }
+
+    if (cepCertoToken) {
+      const response = await fetch("https://cepcerto.com/api-cotacao-frete/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({
+          token_cliente_postagem: cepCertoToken,
+          cep_remetente: from,
+          cep_destinatario: data.cep,
+          peso: packageData.weight,
+          altura: packageData.height,
+          largura: packageData.width,
+          comprimento: packageData.length,
+          valor_encomenda: data.subtotal.toFixed(2),
+        }),
+        signal: AbortSignal.timeout(12_000),
+      });
+      const payload = await response.json().catch(() => null) as {
+        status?: string;
+        frete?: Record<string, string | number | null>;
+      } | null;
+      if (!response.ok || payload?.status !== "sucesso" || !payload.frete) {
+        console.error("CepCerto não calculou o frete.", response.status, payload);
+        return { success: false as const, error: response.status === 401 || response.status === 403 ? "shipping_unauthorized" as const : "shipping_unavailable" as const };
+      }
+      const services = [
+        ["PAC", "valor_pac", "prazo_pac"],
+        ["SEDEX", "valor_sedex", "prazo_sedex"],
+        ["Jadlog Package", "valor_jadlog_package", "prazo_jadlog_package"],
+        ["Loggi", "valor_loggi", "prazo_loggi"],
+      ] as const;
+      const options = services.flatMap(([name, priceKey, timeKey]) => {
+        const rawPrice = payload.frete?.[priceKey];
+        if (rawPrice === null || rawPrice === undefined || rawPrice === "") return [];
+        const price = Number(String(rawPrice).replace(".", "").replace(",", "."));
+        if (!Number.isFinite(price)) return [];
+        return [{ id: name.toLowerCase().replace(/\s+/g, "-"), name, price, deliveryTime: payload.frete?.[timeKey] ?? null }];
+      }).sort((a, b) => a.price - b.price).slice(0, 4);
+      return options.length ? { success: true as const, options } : { success: false as const, error: "shipping_unavailable" as const };
+    }
+
+    const token = await getMelhorEnvioAccessToken();
+    if (!token) return { success: false as const, error: "shipping_not_configured" as const };
     const response = await fetch(`${melhorEnvioBaseUrl()}/api/v2/me/shipment/calculate`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "application/json", "User-Agent": userAgent() },
