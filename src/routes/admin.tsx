@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
-import { AlertTriangle, ArrowLeft, Box, Boxes, Clipboard, ClipboardList, Download, ImagePlus, Link2, LogOut, Plus, Save, Search, ShieldCheck, ShoppingCart, Sparkles, Trash2, TrendingUp } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Box, Boxes, Clipboard, ClipboardList, Download, ImagePlus, Link2, LogOut, Plus, QrCode, Save, Search, ShieldCheck, ShoppingCart, Sparkles, Trash2, TrendingUp } from "lucide-react";
+import QRCode from "qrcode";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -464,6 +465,26 @@ function AdminPage() {
     if (!url) { setPageError("Este pedido ainda não tem link. Execute novamente supabase/orders.sql para gerar links para pedidos antigos."); return; }
     await navigator.clipboard.writeText(url);
     setNotice("Link de acompanhamento copiado.");
+  }
+
+  async function downloadOrderQr(order: OrderRow, kind: "tracking" | "nfc") {
+    const url = kind === "nfc" ? orderNfcUrl(order) : orderTrackingUrl(order);
+    if (!url) {
+      setPageError(kind === "nfc" ? "Este pedido ainda não tem uma página NFC." : "Este pedido ainda não tem link de acompanhamento.");
+      return;
+    }
+    try {
+      const dataUrl = await QRCode.toDataURL(url, { width: 640, margin: 2, errorCorrectionLevel: "M" });
+      const link = document.createElement("a");
+      link.href = dataUrl;
+      link.download = `${kind === "nfc" ? "nfc" : "pedido"}-${order.tracking_code ?? order.order_id.slice(0, 8)}.png`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setNotice(`QR Code ${kind === "nfc" ? "do NFC" : "do pedido"} baixado.`);
+    } catch {
+      setPageError("Não foi possível gerar o QR Code.");
+    }
   }
 
   async function saveShippingTracking(order: OrderRow) {
@@ -1017,13 +1038,14 @@ function AdminPage() {
                   <div className="mt-2 flex flex-wrap gap-2">
                     <Button size="sm" variant="outline" asChild><a href={customerWhatsAppUrl(order.customer.whatsapp, order.customer.name, order.order_id, orderTrackingUrl(order))} target="_blank" rel="noreferrer">Chamar no WhatsApp</a></Button>
                     <Button size="sm" variant="outline" onClick={() => void copyTrackingLink(order)}><Link2 size={15} /> Copiar acompanhamento</Button>
+                    <Button size="sm" variant="outline" onClick={() => void downloadOrderQr(order, "tracking")}><QrCode size={15} /> Baixar QR do pedido</Button>
                     <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md border border-input px-3 text-sm font-medium">
                       <input type="checkbox" checked={Boolean(order.nfc_public_code)} onChange={() => void toggleOrderNfc(order)} disabled={busy} />
                       Pedido com NFC
                     </label>
                   </div>
                   {orderTrackingUrl(order) && <a className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary" href={orderTrackingUrl(order)} target="_blank" rel="noreferrer"><Clipboard size={13} /> Abrir link do cliente</a>}
-                  {orderNfcUrl(order) && <a className="mt-2 ml-3 inline-flex items-center gap-1 text-xs font-semibold text-amber-700" href={orderNfcUrl(order)} target="_blank" rel="noreferrer"><Sparkles size={13} /> Abrir página NFC</a>}
+                  {orderNfcUrl(order) && <><a className="mt-2 ml-3 inline-flex items-center gap-1 text-xs font-semibold text-amber-700" href={orderNfcUrl(order)} target="_blank" rel="noreferrer"><Sparkles size={13} /> Abrir página NFC</a><button type="button" className="mt-2 ml-3 inline-flex items-center gap-1 text-xs font-semibold text-amber-700" onClick={() => void downloadOrderQr(order, "nfc")}><QrCode size={13} /> Baixar QR do NFC</button></>}
                   {order.status === "shipped" && <div className="mt-3 flex flex-wrap items-end gap-2"><label className="grid gap-1 text-xs font-semibold"><span>Número de rastreio</span><Input className="h-9 w-64" placeholder="Ex.: Jadlog, Correios..." value={shippingTrackingDrafts[order.order_id] ?? order.shipping_tracking_code ?? ""} onChange={(event) => setShippingTrackingDrafts((current) => ({ ...current, [order.order_id]: event.target.value }))} /></label><Button size="sm" variant="outline" onClick={() => void saveShippingTracking(order)} disabled={busy}>Salvar rastreio</Button></div>}
                 </div>
                 <div className="space-y-2 text-sm">
