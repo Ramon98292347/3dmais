@@ -10,6 +10,7 @@ export const Route = createFileRoute("/p/$codigo")({
 });
 
 function PublicNfcPage() {
+  const { codigo } = Route.useParams();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const page = Route.useLoaderData();
   const [media, setMedia] = useState(page?.medias ?? []);
@@ -24,7 +25,7 @@ function PublicNfcPage() {
   async function unlockMedia(event: React.FormEvent) {
     event.preventDefault(); setUnlocking(true); setMediaError("");
     try {
-      const unlocked = await unlockPrivateNfcMedia({ data: { codigo: Route.useParams().codigo, senha: mediaPassword } });
+      const unlocked = await unlockPrivateNfcMedia({ data: { codigo, senha: mediaPassword } });
       if (!unlocked) throw new Error("Senha da mídia inválida.");
       setMedia(unlocked); setMediaUnlocked(true);
     } catch (cause) { setMediaError(cause instanceof Error ? cause.message : "Não foi possível abrir a mídia."); } finally { setUnlocking(false); }
