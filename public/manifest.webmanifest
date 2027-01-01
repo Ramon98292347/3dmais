@@ -1,0 +1,16 @@
+{
+  "name": "RF Tecnologia | Criar3D.01",
+  "short_name": "RF Tecnologia",
+  "description": "Produtos personalizados e impressão 3D.",
+  "lang": "pt-BR",
+  "start_url": "/catalogo",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#3861d8",
+  "background_color": "#f4f7ff",
+  "icons": [
+    { "src": "/favicon.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/favicon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
