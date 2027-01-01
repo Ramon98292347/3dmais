@@ -144,6 +144,7 @@ returns table (
   tracking_code text,
   created_at timestamptz,
   status text,
+  shipping_tracking_code text,
   customer_name text,
   city text,
   state text,
@@ -153,7 +154,7 @@ returns table (
 )
 language sql stable security definer set search_path = ''
 as $$
-  select o.tracking_code, o.created_at, o.status,
+  select o.tracking_code, o.created_at, o.status, o.shipping_tracking_code,
     split_part(coalesce(o.customer ->> 'name', 'Cliente'), ' ', 1),
     o.customer ->> 'city', o.customer ->> 'state', o.items, o.subtotal,
     nfc.codigo_publico

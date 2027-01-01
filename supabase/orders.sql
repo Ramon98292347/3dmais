@@ -163,13 +163,20 @@ returns table (
   city text,
   state text,
   items jsonb,
-  subtotal numeric
+  subtotal numeric,
+  nfc_public_code text
 )
 language sql stable security definer set search_path = ''
 as $$
   select o.tracking_code, o.created_at, o.status, o.shipping_tracking_code,
     split_part(coalesce(o.customer ->> 'name', 'Cliente'), ' ', 1),
-    o.customer ->> 'city', o.customer ->> 'state', o.items, o.subtotal
+    o.customer ->> 'city', o.customer ->> 'state', o.items, o.subtotal,
+    (select p.codigo_publico
+     from public.nfc_paginas p
+     where p.pedido_id = o.order_id
+       and p.status <> 'bloqueado'
+     order by p.criado_em desc
+     limit 1)
   from public.catalog_orders o
   where upper(o.tracking_code) = upper(trim(p_tracking_code))
   limit 1;
