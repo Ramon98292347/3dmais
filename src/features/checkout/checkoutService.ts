@@ -5,6 +5,13 @@ import { calculateShippingQuote, createMercadoPagoPreference, submitOrderToWebho
 export { createMercadoPagoPreference } from "./checkout.functions";
 export { calculateShippingQuote } from "./checkout.functions";
 
+export type ShippingQuote = {
+  id: string;
+  name: string;
+  price: number;
+  deliveryTime: number | null;
+};
+
 export interface PostalAddress {
   address: string;
   city: string;
@@ -56,26 +63,38 @@ export function createOrderPayload(
   items: CartItem[],
   notes: string,
   orderId: string = crypto.randomUUID(),
+  shipping?: ShippingQuote | null,
 ): OrderPayload {
+  const orderItems = items.map((item) => ({
+    productId: item.product.id,
+    ...(item.variantId ? { variantId: item.variantId } : {}),
+    name: item.product.name,
+    quantity: item.quantity,
+    unitPrice: item.product.price,
+    subtotal: item.quantity * item.product.price,
+    selectedOptions: Object.fromEntries(
+      Object.entries(item.selectedOptions).map(([optionId, value]) => [
+        item.product.options.find((option) => option.id === optionId)?.label ?? optionId,
+        value,
+      ]).concat(item.variantId ? [["Variação", variantLabel(item) ?? ""]] : []),
+    ),
+  }));
+  if (shipping && shipping.price > 0) {
+    orderItems.push({
+      productId: "__shipping__",
+      name: `Frete - ${shipping.name}`,
+      quantity: 1,
+      unitPrice: shipping.price,
+      subtotal: shipping.price,
+      selectedOptions: shipping.deliveryTime ? { Prazo: `até ${shipping.deliveryTime} dias úteis` } : {},
+    });
+  }
   return {
     orderId,
     customer,
-    items: items.map((item) => ({
-      productId: item.product.id,
-      ...(item.variantId ? { variantId: item.variantId } : {}),
-      name: item.product.name,
-      quantity: item.quantity,
-      unitPrice: item.product.price,
-      subtotal: item.quantity * item.product.price,
-      selectedOptions: Object.fromEntries(
-        Object.entries(item.selectedOptions).map(([optionId, value]) => [
-          item.product.options.find((option) => option.id === optionId)?.label ?? optionId,
-          value,
-        ]).concat(item.variantId ? [["Variação", variantLabel(item) ?? ""]] : []),
-      ),
-    })),
+    items: orderItems,
     notes,
-    subtotal: cartTotal(items),
+    subtotal: orderItems.reduce((total, item) => total + item.subtotal, 0),
     createdAt: new Date().toISOString(),
   };
 }

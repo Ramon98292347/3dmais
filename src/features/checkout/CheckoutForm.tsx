@@ -21,6 +21,7 @@ import {
   composeOrderNotes,
   lookupPostalCode,
   validateCustomer,
+  type ShippingQuote,
 } from "./checkoutService";
 import { readCustomerProfile, saveCustomerProfile } from "./customerProfile";
 const states = [
@@ -80,7 +81,8 @@ export function CheckoutForm({ onBack, onClose }: { onBack: () => void; onClose:
     "idle" | "loading" | "success" | "not-found" | "failed"
   >("idle");
   const [profileFound, setProfileFound] = useState(false);
-  const [shippingQuote, setShippingQuote] = useState<{ name: string; price: number; deliveryTime: number | null } | null>(null);
+  const [shippingOptions, setShippingOptions] = useState<ShippingQuote[]>([]);
+  const [shippingQuote, setShippingQuote] = useState<ShippingQuote | null>(null);
   const [shippingBusy, setShippingBusy] = useState(false);
   const [shippingError, setShippingError] = useState("");
   useEffect(() => {
@@ -145,23 +147,35 @@ export function CheckoutForm({ onBack, onClose }: { onBack: () => void; onClose:
         : value;
     setCustomer((prev) => ({ ...prev, [key]: normalizedValue }));
     setErrors((prev) => ({ ...prev, [key]: "" }));
+    if (key === "cep") {
+      setShippingOptions([]);
+      setShippingQuote(null);
+      setShippingError("");
+    }
   };
   const review = (e: FormEvent) => {
     e.preventDefault();
     const found = validateCustomer(customer);
     setErrors(found);
-    if (!Object.keys(found).length) { setStage("review"); if (customer.cep.replace(/\D/g, "").length === 8 && !shippingQuote) void loadShippingQuote(); }
+    if (!Object.keys(found).length) { setStage("review"); if (customer.cep.replace(/\D/g, "").length === 8 && !shippingOptions.length) void loadShippingQuote(); }
   };
   const loadShippingQuote = async () => {
     setShippingBusy(true); setShippingError("");
     try {
       const result = await quoteShipping({ data: { cep: customer.cep.replace(/\D/g, ""), subtotal: cart.subtotal, quantity: cart.items.reduce((sum, item) => sum + item.quantity, 0) } });
-      if (result.success) setShippingQuote(result.options[0] ?? null);
+      if (result.success) {
+        setShippingOptions(result.options);
+        setShippingQuote(result.options[0] ?? null);
+      }
       else setShippingError(result.error === "shipping_not_configured" ? "O frete será confirmado pelo atendimento." : "Não foi possível calcular o frete agora.");
     } catch { setShippingError("Não foi possível calcular o frete agora."); }
     finally { setShippingBusy(false); }
   };
   const submit = async () => {
+    if (!shippingQuote) {
+      setSubmitError("Escolha uma modalidade de frete antes de continuar.");
+      return;
+    }
     setBusy(true);
     setSubmitError("");
     try {
@@ -170,6 +184,7 @@ export function CheckoutForm({ onBack, onClose }: { onBack: () => void; onClose:
         cart.items,
         composeOrderNotes(notes, plateName, dedication),
         orderId ?? undefined,
+        shippingQuote,
       );
       setOrderId(payload.orderId);
       const payment = await createPreference({ data: payload });
@@ -412,6 +427,7 @@ export function CheckoutForm({ onBack, onClose }: { onBack: () => void; onClose:
                   <strong>{money(item.product.price * item.quantity)}</strong>
                 </div>
               ))}
+              {shippingQuote && <div className="order-summary-shipping"><div><strong>Frete — {shippingQuote.name}</strong><small>{shippingQuote.deliveryTime ? `Entrega em até ${shippingQuote.deliveryTime} dias úteis` : "Modalidade selecionada"}</small></div><strong>{money(shippingQuote.price)}</strong></div>}
             </div>
             {(plateName || dedication || notes) && (
               <p className="order-notes whitespace-pre-line">
@@ -422,7 +438,7 @@ export function CheckoutForm({ onBack, onClose }: { onBack: () => void; onClose:
         )}
         <div className="shipping-note">
           <PackageCheck />
-          <div><p>{shippingBusy ? "Calculando frete…" : shippingQuote ? `${shippingQuote.name}: ${money(shippingQuote.price)}${shippingQuote.deliveryTime ? ` · até ${shippingQuote.deliveryTime} dias úteis` : ""}` : "O frete será calculado pelo CEP informado."}</p>{shippingError && <small>{shippingError}</small>}{!shippingQuote && !shippingBusy && customer.cep.replace(/\D/g, "").length === 8 && <button type="button" className="font-semibold text-primary" onClick={() => void loadShippingQuote()}>Calcular agora</button>}</div>
+          <div className="shipping-content"><p>{shippingBusy ? "Calculando frete…" : shippingQuote ? "Escolha a modalidade de frete:" : "O frete será calculado pelo CEP informado."}</p>{shippingError && <small>{shippingError}</small>}{shippingOptions.length > 0 && <div className="shipping-options">{shippingOptions.map((option) => <label className={`shipping-option ${shippingQuote?.id === option.id ? "selected" : ""}`} key={option.id}><input type="radio" name="shipping-option" checked={shippingQuote?.id === option.id} onChange={() => setShippingQuote(option)} /><span><strong>{option.name}</strong><small>{option.deliveryTime ? `Até ${option.deliveryTime} dias úteis` : "Prazo a confirmar"}</small></span><b>{money(option.price)}</b></label>)}</div>}{!shippingOptions.length && !shippingBusy && customer.cep.replace(/\D/g, "").length === 8 && <button type="button" className="font-semibold text-primary" onClick={() => void loadShippingQuote()}>Calcular agora</button>}</div>
         </div>
         {submitError && (
           <p role="alert" className="field-error">
@@ -432,8 +448,20 @@ export function CheckoutForm({ onBack, onClose }: { onBack: () => void; onClose:
       </div>
       <div className="drawer-bottom">
         <div className="cart-subtotal">
-          <span>Total dos produtos</span>
-          <strong>{money(cart.subtotal)}</strong>
+          <div>
+            <span>Produtos</span>
+            <strong>{money(cart.subtotal)}</strong>
+          </div>
+          {shippingQuote && (
+            <div>
+              <span>Frete ({shippingQuote.name})</span>
+              <strong>{money(shippingQuote.price)}</strong>
+            </div>
+          )}
+          <div className="cart-total-line">
+            <span>Total da compra</span>
+            <strong>{money(cart.subtotal + (shippingQuote?.price ?? 0))}</strong>
+          </div>
         </div>
         {stage === "form" ? (
           <Button size="lg" type="submit" form="checkout-form">
